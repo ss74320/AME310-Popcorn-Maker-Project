@@ -1,0 +1,802 @@
+classdef DormPartyPopcornApp < matlab.apps.AppBase
+% DormPartyPopcornApp - Interactive MATLAB simulator and game for a
+% closed-transient Dash popcorn maker with a thermostat upgrade.
+%
+% Run by typing: DormPartyPopcornApp
+
+    properties (Access = public)
+        UIFigure    matlab.ui.Figure
+        TabGroup    matlab.ui.container.TabGroup
+        TabMenu     matlab.ui.container.Tab
+        TabGame     matlab.ui.container.Tab
+        TabFree     matlab.ui.container.Tab
+        TabCompare  matlab.ui.container.Tab
+    end
+
+    properties (Access = private)
+        Challenges  = struct([])
+        Completed   = logical([])
+        CurIdx      = 1
+
+        % Game tab state
+        GameRes     = struct()
+        GameAnim    = struct()
+        GameTimer   = []
+        GameFrame   = 1
+        GamePaused  = false
+
+        % Free-play tab state
+        FreeRes     = struct()
+        FreeAnim    = struct()
+        FreeTimer   = []
+        FreeFrame   = 1
+        FreePaused  = false
+
+        % Compare tab cases
+        CaseA       = struct()
+        CaseAName   = 'Without Thermostat (850 W)'
+        CaseB       = struct()
+        CaseBName   = 'With Thermostat (188 C / 200 W)'
+
+        % Main menu widgets
+        LblProgress matlab.ui.control.Label
+
+        % Game tab widgets
+        DdLevel     matlab.ui.control.DropDown
+        TxtStory    matlab.ui.control.TextArea
+        LblInfo     matlab.ui.control.Label
+        SwGTherm    matlab.ui.control.Switch
+        LblGPow     matlab.ui.control.Label
+        SldGPow     matlab.ui.control.Slider
+        LblGSet     matlab.ui.control.Label
+        SldGSet     matlab.ui.control.Slider
+        LblGHold    matlab.ui.control.Label
+        SldGHold    matlab.ui.control.Slider
+        DdSpeed     matlab.ui.control.DropDown
+        BtnGPause   matlab.ui.control.Button
+        AxGAnim     matlab.ui.control.UIAxes
+        LblGStats   matlab.ui.control.Label
+        TblGScore   matlab.ui.control.Table
+        TxtGNotes   matlab.ui.control.TextArea
+        AxGTemp     matlab.ui.control.UIAxes
+        AxGPop      matlab.ui.control.UIAxes
+        AxGEnergy   matlab.ui.control.UIAxes
+
+        % Free-play tab widgets
+        SwFTherm    matlab.ui.control.Switch
+        LblFPow     matlab.ui.control.Label
+        SldFPow     matlab.ui.control.Slider
+        LblFMass    matlab.ui.control.Label
+        SldFMass    matlab.ui.control.Slider
+        LblFSet     matlab.ui.control.Label
+        SldFSet     matlab.ui.control.Slider
+        LblFHold    matlab.ui.control.Label
+        SldFHold    matlab.ui.control.Slider
+        LblFAmb     matlab.ui.control.Label
+        SldFAmb     matlab.ui.control.Slider
+        BtnFPause   matlab.ui.control.Button
+        AxFAnim     matlab.ui.control.UIAxes
+        LblFStats   matlab.ui.control.Label
+        TxtFNotes   matlab.ui.control.TextArea
+        AxFTemp     matlab.ui.control.UIAxes
+        AxFPop      matlab.ui.control.UIAxes
+        AxFEnergy   matlab.ui.control.UIAxes
+
+        % Compare tab widgets
+        LblCaseA    matlab.ui.control.Label
+        LblCaseB    matlab.ui.control.Label
+        TblCompare  matlab.ui.control.Table
+        AxCTemp     matlab.ui.control.UIAxes
+        AxCPop      matlab.ui.control.UIAxes
+        AxCPow      matlab.ui.control.UIAxes
+    end
+
+    methods (Access = public)
+        function app = DormPartyPopcornApp()
+            appDir = fileparts(mfilename('fullpath'));
+            if ~isempty(appDir)
+                addpath(appDir);
+            end
+
+            app.Challenges = dormChallenges('list');
+            app.Completed  = false(1, numel(app.Challenges));
+
+            buildUI(app);
+            loadChallenge(app, 1);
+            resetFreePlay(app);
+            loadDefaultComparison(app);
+
+            registerApp(app, app.UIFigure);
+            app.UIFigure.Visible = 'on';
+
+            if nargout == 0
+                clear app;
+            end
+        end
+
+        function delete(app)
+            stopTimer(app, 'game');
+            stopTimer(app, 'free');
+            if ~isempty(app.UIFigure) && isvalid(app.UIFigure)
+                delete(app.UIFigure);
+            end
+        end
+    end
+
+    methods (Access = private)
+        function buildUI(app)
+            app.UIFigure = uifigure('Visible', 'off');
+            app.UIFigure.Name = 'Dorm Party Popcorn Maker - Thermodynamics Simulator';
+            app.UIFigure.Position = [80 50 1320 800];
+            app.UIFigure.Color = [0.96 0.97 0.98];
+            app.UIFigure.CloseRequestFcn = @(~,~) delete(app);
+
+            g = uigridlayout(app.UIFigure, [1 1]);
+            g.Padding = [6 6 6 6];
+
+            app.TabGroup   = uitabgroup(g);
+            app.TabMenu    = uitab(app.TabGroup, 'Title', 'Main Menu');
+            app.TabGame    = uitab(app.TabGroup, 'Title', 'Dorm Party Game');
+            app.TabFree    = uitab(app.TabGroup, 'Title', 'Free Play');
+            app.TabCompare = uitab(app.TabGroup, 'Title', 'Compare Cases');
+
+            buildMenuTab(app);
+            buildGameTab(app);
+            buildFreeTab(app);
+            buildCompareTab(app);
+        end
+
+        % ======================== MAIN MENU TAB ========================
+        function buildMenuTab(app)
+            g = uigridlayout(app.TabMenu, [3 3]);
+            g.RowHeight = {135, 48, '1x'};
+            g.ColumnWidth = {'1x', '1x', '1x'};
+            g.Padding = [28 24 28 24];
+            g.RowSpacing = 18;
+            g.ColumnSpacing = 18;
+            g.BackgroundColor = [0.95 0.96 0.98];
+            app.TabMenu.BackgroundColor = [0.95 0.96 0.98];
+
+            % Title banner (warm cream background with dark high-contrast text)
+            bannerBg = [0.99 0.95 0.86];
+            topP = uipanel(g, 'BackgroundColor', bannerBg, 'BorderType', 'line');
+            topP.Layout.Row = 1;
+            topP.Layout.Column = [1 3];
+            tg = uigridlayout(topP, [3 1]);
+            tg.RowHeight = {44, 28, 30};
+            tg.Padding = [24 14 24 12];
+            tg.BackgroundColor = bannerBg;
+
+            uilabel(tg, 'Text', 'Dorm Party Popcorn Maker', ...
+                'FontSize', 24, 'FontWeight', 'bold', 'FontColor', [0.64 0.12 0.16]);
+            uilabel(tg, 'Text', 'Closed-Transient Thermodynamics Simulator with Thermostat Control', ...
+                'FontSize', 13, 'FontWeight', 'bold', 'FontColor', [0.16 0.22 0.30]);
+            uilabel(tg, 'Text', 'Tracks chamber air temperature, kernel temperature, closed-system pressure, popping yield, and energy use.', ...
+                'FontSize', 11, 'FontColor', [0.28 0.33 0.40]);
+
+            % Progress bar strip
+            progP = uipanel(g, 'BackgroundColor', 'w');
+            progP.Layout.Row = 2;
+            progP.Layout.Column = [1 3];
+            pg = uigridlayout(progP, [1 1]);
+            pg.Padding = [16 8 16 8];
+            pg.BackgroundColor = 'w';
+            app.LblProgress = uilabel(pg, ...
+                'Text', 'Dorm Party Challenges Completed: 0 / 4', ...
+                'FontSize', 13, 'FontWeight', 'bold', 'FontColor', [0.18 0.24 0.32]);
+
+            % Three mode cards
+            makeMenuCard(app, g, 1, 'Dorm Party Game', [0.80 0.34 0.12], ...
+                {'Play through 4 dorm party popcorn challenges:', ...
+                 '- Movie night rescue (turn on the thermostat!)', ...
+                 '- Late-night study snack on an energy budget', ...
+                 '- Big batch for game night with friends', ...
+                 '- Cold balcony party with extra heat loss'}, ...
+                'Play Dorm Party Game', @(~,~) openTab(app, app.TabGame));
+
+            makeMenuCard(app, g, 2, 'Free Play', [0.16 0.45 0.72], ...
+                {'Experiment freely with the popcorn maker:', ...
+                 '- Adjust heater power, kernel mass, and room temp', ...
+                 '- Toggle the thermostat ON/OFF and tune setpoint', ...
+                 '- Watch air vs. kernel temperature and pressure live', ...
+                 '- Save runs as Case A or Case B to compare'}, ...
+                'Open Free Play', @(~,~) openTab(app, app.TabFree));
+
+            makeMenuCard(app, g, 3, 'Compare Cases', [0.14 0.54 0.32], ...
+                {'Compare two operating setups side-by-side:', ...
+                 '- See stock 850 W popper (thermostat OFF) vs. ON', ...
+                 '- Compare peak air & kernel temperatures', ...
+                 '- Compare burnt %, popped %, pressure, and energy (kJ)', ...
+                 '- Test any two saved runs from Free Play'}, ...
+                'Open Comparison', @(~,~) openTab(app, app.TabCompare));
+        end
+
+        function makeMenuCard(~, parentG, col, titleStr, color, lines, btnTxt, cb)
+            p = uipanel(parentG, 'BackgroundColor', 'w');
+            p.Layout.Row = 3;
+            p.Layout.Column = col;
+            cg = uigridlayout(p, [3 1]);
+            cg.RowHeight = {34, '1x', 42};
+            cg.BackgroundColor = 'w';
+            cg.Padding = [16 14 16 14];
+            cg.RowSpacing = 10;
+
+            uilabel(cg, 'Text', titleStr, 'FontSize', 15, 'FontWeight', 'bold', 'FontColor', color);
+            uitextarea(cg, 'Editable', 'off', 'Value', lines, 'FontSize', 12, ...
+                'BackgroundColor', [0.98 0.99 1.0]);
+            uibutton(cg, 'push', 'Text', btnTxt, 'FontSize', 13, 'FontWeight', 'bold', ...
+                'BackgroundColor', color, 'FontColor', 'w', 'ButtonPushedFcn', cb);
+        end
+
+        % ======================== DORM PARTY GAME TAB ========================
+        function buildGameTab(app)
+            g = uigridlayout(app.TabGame, [1 3]);
+            g.ColumnWidth = {315, 420, '1x'};
+            g.Padding = [10 10 10 10];
+            g.ColumnSpacing = 10;
+
+            % Left: Challenge + Controls
+            leftP = uipanel(g, 'Title', 'Challenge & Controls', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.97 0.98 0.99]);
+            lg = uigridlayout(leftP, [15 2]);
+            lg.ColumnWidth = {'1x', '1x'};
+            lg.RowHeight = {22, 28, 86, 30, 26, 28, 20, 42, 20, 42, 20, 42, 34, 34, 34};
+            lg.Padding = [10 8 10 8];
+            lg.RowSpacing = 4;
+
+            lbl = uilabel(lg, 'Text', 'Choose a Dorm Party Challenge:', 'FontWeight', 'bold');
+            lbl.Layout.Row = 1; lbl.Layout.Column = [1 2];
+
+            names = arrayfun(@(c) c.name, app.Challenges, 'UniformOutput', false);
+            app.DdLevel = uidropdown(lg, 'Items', names, 'ItemsData', 1:numel(app.Challenges), ...
+                'Value', 1, 'ValueChangedFcn', @(s,~) loadChallenge(app, s.Value));
+            app.DdLevel.Layout.Row = 2; app.DdLevel.Layout.Column = [1 2];
+
+            app.TxtStory = uitextarea(lg, 'Editable', 'off', 'FontSize', 11, ...
+                'BackgroundColor', [1.00 0.98 0.93]);
+            app.TxtStory.Layout.Row = 3; app.TxtStory.Layout.Column = [1 2];
+
+            app.LblInfo = uilabel(lg, 'Text', '', 'FontSize', 10.5, 'FontWeight', 'bold', ...
+                'FontColor', [0.22 0.30 0.42]);
+            app.LblInfo.Layout.Row = 4; app.LblInfo.Layout.Column = [1 2];
+
+            lTh = uilabel(lg, 'Text', 'Thermostat Switch:', 'FontWeight', 'bold', 'FontColor', [0.08 0.45 0.24]);
+            lTh.Layout.Row = 5; lTh.Layout.Column = 1;
+            app.SwGTherm = uiswitch(lg, 'slider', 'Items', {'OFF', 'ON'}, 'Value', 'OFF', ...
+                'ValueChangedFcn', @(~,~) updateGameThermState(app));
+            app.SwGTherm.Layout.Row = 5; app.SwGTherm.Layout.Column = 2;
+
+            lSp = uilabel(lg, 'Text', 'Animation Speed:', 'FontWeight', 'bold');
+            lSp.Layout.Row = 6; lSp.Layout.Column = 1;
+            app.DdSpeed = uidropdown(lg, 'Items', {'2x', '5x', '10x'}, 'ItemsData', [2 5 10], 'Value', 5);
+            app.DdSpeed.Layout.Row = 6; app.DdSpeed.Layout.Column = 2;
+
+            [app.LblGPow,  app.SldGPow]  = addSlider(app, lg, 7,  'Heater Power: %.0f W', [400 1200], 850);
+            [app.LblGSet,  app.SldGSet]  = addSlider(app, lg, 9,  'Thermostat Setpoint: %.0f C', [170 220], 188);
+            [app.LblGHold, app.SldGHold] = addSlider(app, lg, 11, 'Hold Power: %.0f W', [50 450], 200);
+
+            bRun = uibutton(lg, 'push', 'Text', 'Run Live', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.14 0.56 0.32], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) runGameSim(app, false));
+            bRun.Layout.Row = 13; bRun.Layout.Column = 1;
+
+            app.BtnGPause = uibutton(lg, 'push', 'Text', 'Pause', 'FontWeight', 'bold', 'Enable', 'off', ...
+                'ButtonPushedFcn', @(~,~) toggleGamePause(app));
+            app.BtnGPause.Layout.Row = 13; app.BtnGPause.Layout.Column = 2;
+
+            bFast = uibutton(lg, 'push', 'Text', 'Instant Result', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.18 0.44 0.72], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) runGameSim(app, true));
+            bFast.Layout.Row = 14; bFast.Layout.Column = 1;
+
+            bRst = uibutton(lg, 'push', 'Text', 'Reset', 'FontWeight', 'bold', ...
+                'ButtonPushedFcn', @(~,~) loadChallenge(app, app.CurIdx));
+            bRst.Layout.Row = 14; bRst.Layout.Column = 2;
+
+            bHint = uibutton(lg, 'push', 'Text', 'Show Hint', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.96 0.88 0.65], ...
+                'ButtonPushedFcn', @(~,~) uialert(app.UIFigure, app.Challenges(app.CurIdx).hint, 'Hint', 'Icon', 'info'));
+            bHint.Layout.Row = 15; bHint.Layout.Column = 1;
+
+            bCmp = uibutton(lg, 'push', 'Text', 'Compare vs. No Therm', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.42 0.26 0.62], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) sendGameToCompare(app));
+            bCmp.Layout.Row = 15; bCmp.Layout.Column = 2;
+
+            % Center: Animation + Scorecard
+            midP = uipanel(g, 'Title', 'Popcorn Maker & Score', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            mg = uigridlayout(midP, [4 1]);
+            mg.RowHeight = {'1.25x', 42, 178, 96};
+            mg.Padding = [8 6 8 6];
+            mg.RowSpacing = 6;
+
+            app.AxGAnim = uiaxes(mg);
+            app.LblGStats = uilabel(mg, 'Text', 'Time: 0 s | T_air: 25.0 C | T_kernel: 25.0 C | P: 101.3 kPa', ...
+                'FontName', 'Monospaced', 'FontSize', 10, 'FontWeight', 'bold', ...
+                'HorizontalAlignment', 'center', 'BackgroundColor', [0.92 0.95 0.98]);
+            app.TblGScore = uitable(mg, 'ColumnName', {'Metric', 'Result', 'Target', 'Status'}, ...
+                'ColumnWidth', {145, 92, 85, 60}, 'RowName', {});
+            app.TxtGNotes = uitextarea(mg, 'Editable', 'off', 'FontSize', 11, ...
+                'BackgroundColor', [0.97 0.98 1.0], ...
+                'Value', {'Adjust the controls on the left and press Run Live or Instant Result.'});
+
+            % Right: Live Plots
+            rightP = uipanel(g, 'Title', 'Live Plots', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            rg = uigridlayout(rightP, [3 1]);
+            rg.RowHeight = {'1.15x', '1.05x', '0.85x'};
+            rg.Padding = [6 6 6 6];
+            app.AxGTemp   = uiaxes(rg);
+            app.AxGPop    = uiaxes(rg);
+            app.AxGEnergy = uiaxes(rg);
+        end
+
+        % ======================== FREE PLAY TAB ========================
+        function buildFreeTab(app)
+            g = uigridlayout(app.TabFree, [1 3]);
+            g.ColumnWidth = {310, 410, '1x'};
+            g.Padding = [10 10 10 10];
+            g.ColumnSpacing = 10;
+
+            leftP = uipanel(g, 'Title', 'Free-Play Controls', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.97 0.98 0.99]);
+            lg = uigridlayout(leftP, [15 2]);
+            lg.ColumnWidth = {'1x', '1x'};
+            lg.RowHeight = {28, 20, 42, 20, 42, 20, 42, 20, 42, 20, 42, 16, 34, 34, 34};
+            lg.Padding = [10 8 10 8];
+            lg.RowSpacing = 4;
+
+            lTh = uilabel(lg, 'Text', 'Thermostat Switch:', 'FontWeight', 'bold', 'FontColor', [0.08 0.45 0.24]);
+            lTh.Layout.Row = 1; lTh.Layout.Column = 1;
+            app.SwFTherm = uiswitch(lg, 'slider', 'Items', {'OFF', 'ON'}, 'Value', 'ON', ...
+                'ValueChangedFcn', @(~,~) updateFreeThermState(app));
+            app.SwFTherm.Layout.Row = 1; app.SwFTherm.Layout.Column = 2;
+
+            [app.LblFPow,  app.SldFPow]  = addSlider(app, lg, 2,  'Heater Power: %.0f W', [400 1200], 850);
+            [app.LblFMass, app.SldFMass] = addSlider(app, lg, 4,  'Kernel Mass: %.2f kg', [0.05 0.25], 0.10);
+            [app.LblFSet,  app.SldFSet]  = addSlider(app, lg, 6,  'Thermostat Setpoint: %.0f C', [170 220], 188);
+            [app.LblFHold, app.SldFHold] = addSlider(app, lg, 8,  'Hold Power: %.0f W', [50 450], 200);
+            [app.LblFAmb,  app.SldFAmb]  = addSlider(app, lg, 10, 'Room Temperature: %.0f C', [5 40], 25);
+
+            bRun = uibutton(lg, 'push', 'Text', 'Run Live', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.14 0.56 0.32], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) runFreeSim(app, false));
+            bRun.Layout.Row = 13; bRun.Layout.Column = 1;
+
+            app.BtnFPause = uibutton(lg, 'push', 'Text', 'Pause', 'FontWeight', 'bold', 'Enable', 'off', ...
+                'ButtonPushedFcn', @(~,~) toggleFreePause(app));
+            app.BtnFPause.Layout.Row = 13; app.BtnFPause.Layout.Column = 2;
+
+            bFast = uibutton(lg, 'push', 'Text', 'Instant Run', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.18 0.44 0.72], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) runFreeSim(app, true));
+            bFast.Layout.Row = 14; bFast.Layout.Column = 1;
+
+            bRst = uibutton(lg, 'push', 'Text', 'Reset', 'FontWeight', 'bold', ...
+                'ButtonPushedFcn', @(~,~) resetFreePlay(app));
+            bRst.Layout.Row = 14; bRst.Layout.Column = 2;
+
+            bSaveA = uibutton(lg, 'push', 'Text', 'Save as Case A', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.85 0.24 0.22], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) saveToCompare(app, 'A'));
+            bSaveA.Layout.Row = 15; bSaveA.Layout.Column = 1;
+
+            bSaveB = uibutton(lg, 'push', 'Text', 'Save as Case B', 'FontWeight', 'bold', ...
+                'BackgroundColor', [0.14 0.56 0.34], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) saveToCompare(app, 'B'));
+            bSaveB.Layout.Row = 15; bSaveB.Layout.Column = 2;
+
+            midP = uipanel(g, 'Title', 'Popcorn Maker Animation', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            mg = uigridlayout(midP, [3 1]);
+            mg.RowHeight = {'1.4x', 46, 150};
+            mg.Padding = [8 6 8 6];
+            mg.RowSpacing = 6;
+
+            app.AxFAnim = uiaxes(mg);
+            app.LblFStats = uilabel(mg, 'Text', 'Ready in Free Play.', ...
+                'FontName', 'Monospaced', 'FontSize', 10, 'FontWeight', 'bold', ...
+                'HorizontalAlignment', 'center', 'BackgroundColor', [0.92 0.95 0.98]);
+            app.TxtFNotes = uitextarea(mg, 'Editable', 'off', 'FontSize', 11, ...
+                'BackgroundColor', [0.98 0.98 0.99], 'Value', {'Run a simulation to see summary stats and warnings.'});
+
+            rightP = uipanel(g, 'Title', 'Live Plots', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            rg = uigridlayout(rightP, [3 1]);
+            rg.RowHeight = {'1.15x', '1.05x', '0.85x'};
+            rg.Padding = [6 6 6 6];
+            app.AxFTemp   = uiaxes(rg);
+            app.AxFPop    = uiaxes(rg);
+            app.AxFEnergy = uiaxes(rg);
+        end
+
+        % ======================== COMPARE CASES TAB ========================
+        function buildCompareTab(app)
+            g = uigridlayout(app.TabCompare, [2 2]);
+            g.RowHeight = {285, '1x'};
+            g.ColumnWidth = {460, '1x'};
+            g.Padding = [10 10 10 10];
+            g.RowSpacing = 10;
+            g.ColumnSpacing = 10;
+
+            p1 = uipanel(g, 'Title', 'Case A vs. Case B Summary', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            p1.Layout.Row = 1; p1.Layout.Column = 1;
+            cg = uigridlayout(p1, [4 1]);
+            cg.RowHeight = {34, 22, 22, '1x'};
+            cg.Padding = [8 6 8 6];
+            cg.RowSpacing = 4;
+
+            uibutton(cg, 'push', 'Text', 'Compare Stock Dash (850 W, OFF) vs. Thermostat (ON)', ...
+                'FontWeight', 'bold', 'BackgroundColor', [0.14 0.54 0.34], 'FontColor', 'w', ...
+                'ButtonPushedFcn', @(~,~) loadDefaultComparison(app));
+
+            app.LblCaseA = uilabel(cg, 'Text', 'Case A (Red):', 'FontWeight', 'bold', 'FontColor', [0.80 0.14 0.14]);
+            app.LblCaseB = uilabel(cg, 'Text', 'Case B (Green):', 'FontWeight', 'bold', 'FontColor', [0.08 0.52 0.26]);
+
+            app.TblCompare = uitable(cg, 'ColumnName', {'Metric', 'Case A', 'Case B', 'Difference'}, ...
+                'ColumnWidth', {145, 90, 90, 110}, 'RowName', {});
+
+            p2 = uipanel(g, 'Title', 'Temperature Comparison', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            p2.Layout.Row = 1; p2.Layout.Column = 2;
+            g2 = uigridlayout(p2, [1 1]); g2.Padding = [6 6 6 6];
+            app.AxCTemp = uiaxes(g2);
+
+            p3 = uipanel(g, 'Title', 'Popped vs. Burnt Comparison', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            p3.Layout.Row = 2; p3.Layout.Column = 1;
+            g3 = uigridlayout(p3, [1 1]); g3.Padding = [6 6 6 6];
+            app.AxCPop = uiaxes(g3);
+
+            p4 = uipanel(g, 'Title', 'Heater Power & Pressure', 'FontWeight', 'bold', 'BackgroundColor', 'w');
+            p4.Layout.Row = 2; p4.Layout.Column = 2;
+            g4 = uigridlayout(p4, [1 1]); g4.Padding = [6 6 6 6];
+            app.AxCPow = uiaxes(g4);
+        end
+
+        function [lbl, sld] = addSlider(~, grid, startRow, fmt, lims, initVal)
+            lbl = uilabel(grid, 'Text', sprintf(fmt, initVal), 'FontWeight', 'bold');
+            lbl.Layout.Row = startRow; lbl.Layout.Column = [1 2];
+            sld = uislider(grid, 'Limits', lims, 'Value', initVal, ...
+                'ValueChangingFcn', @(~,e) set(lbl, 'Text', sprintf(fmt, e.Value)), ...
+                'ValueChangedFcn',  @(~,e) set(lbl, 'Text', sprintf(fmt, e.Value)));
+            sld.Layout.Row = startRow + 1; sld.Layout.Column = [1 2];
+        end
+
+        % ======================== CALLBACKS ========================
+        function openTab(app, t)
+            app.TabGroup.SelectedTab = t;
+        end
+
+        function loadChallenge(app, idx)
+            stopTimer(app, 'game');
+            app.CurIdx = idx;
+            ch = app.Challenges(idx);
+
+            app.TxtStory.Value = {ch.desc};
+            app.LblInfo.Text   = sprintf('Batch: %.2f kg kernels  |  Room Temp: %d C', ch.m_kernel, ch.T_amb);
+
+            app.SldGPow.Value  = ch.start.Q_heater; app.LblGPow.Text  = sprintf('Heater Power: %.0f W', ch.start.Q_heater);
+            app.SldGSet.Value  = ch.start.T_set;    app.LblGSet.Text  = sprintf('Thermostat Setpoint: %.0f C', ch.start.T_set);
+            app.SldGHold.Value = ch.start.Q_hold;   app.LblGHold.Text = sprintf('Hold Power: %.0f W', ch.start.Q_hold);
+            app.SwGTherm.Value = pick(ch.start.thermostatOn, 'ON', 'OFF');
+            updateGameThermState(app);
+
+            tgt = ch.targets;
+            app.TblGScore.Data = {
+                'Popped Kernels',     '--', sprintf('>= %d %%', tgt.minPop),    '--';
+                'Burnt Kernels',      '--', sprintf('<= %.1f %%', tgt.maxBurn), '--';
+                'Time to 95% Popped', '--', sprintf('<= %d s', tgt.maxTime),    '--';
+                'Energy Used',        '--', sprintf('<= %d kJ', tgt.maxEnergy), '--';
+                'Peak Kernel Temp',   '--', sprintf('<= %d C', tgt.maxTemp),    '--';
+                'Peak Pressure',      '--', sprintf('<= %d kPa', tgt.maxP),     '--';
+                'Energy Balance Err', '--', '< 0.50 %',                         '--'
+            };
+            app.TxtGNotes.BackgroundColor = [0.97 0.98 1.0];
+            app.TxtGNotes.Value = {'Adjust the thermostat and heater settings, then press Run Live or Instant Result.'};
+            app.BtnGPause.Enable = 'off';
+            app.BtnGPause.Text   = 'Pause';
+            app.GamePaused       = false;
+
+            app.GameAnim = drawPopper(app.AxGAnim, 'init');
+            cla(app.AxGTemp); title(app.AxGTemp, 'Air & Kernel Temperature vs. Time'); grid(app.AxGTemp, 'on');
+            yyaxis(app.AxGPop, 'right'); cla(app.AxGPop);
+            yyaxis(app.AxGPop, 'left');  cla(app.AxGPop);
+            title(app.AxGPop, 'Popping Progress & Chamber Pressure'); grid(app.AxGPop, 'on');
+            cla(app.AxGEnergy); title(app.AxGEnergy, 'First Law Energy Balance'); grid(app.AxGEnergy, 'on');
+        end
+
+        function updateGameThermState(app)
+            isOn = strcmp(app.SwGTherm.Value, 'ON');
+            en = pick(isOn, 'on', 'off');
+            app.SldGSet.Enable  = en;
+            app.SldGHold.Enable = en;
+        end
+
+        function p = getGameParams(app)
+            ch = app.Challenges(app.CurIdx);
+            p.Q_heater     = app.SldGPow.Value;
+            p.m_kernel     = ch.m_kernel;
+            p.T_amb        = ch.T_amb;
+            p.T_init       = ch.T_amb;
+            p.thermostatOn = strcmp(app.SwGTherm.Value, 'ON');
+            p.T_set        = app.SldGSet.Value;
+            p.Q_hold       = app.SldGHold.Value;
+        end
+
+        function runGameSim(app, instant)
+            stopTimer(app, 'game');
+            app.GameRes    = popcornModel(getGameParams(app));
+            app.GameAnim   = drawPopper(app.AxGAnim, 'init');
+            app.GamePaused = false;
+
+            if instant
+                app.GameFrame = numel(app.GameRes.t);
+                drawGameFrame(app, app.GameFrame);
+                finishGameRun(app);
+                return;
+            end
+
+            app.GameFrame = 1;
+            app.BtnGPause.Enable = 'on';
+            app.BtnGPause.Text   = 'Pause';
+            app.TxtGNotes.Value  = {'Running simulation...'};
+
+            app.GameTimer = timer('ExecutionMode', 'fixedSpacing', 'Period', 0.08, ...
+                'TimerFcn', @(~,~) stepGame(app));
+            start(app.GameTimer);
+        end
+
+        function stepGame(app)
+            if isempty(app.UIFigure) || ~isvalid(app.UIFigure)
+                stopTimer(app, 'game'); return;
+            end
+            if app.GamePaused, return; end
+
+            n = numel(app.GameRes.t);
+            stride = max(1, round(app.DdSpeed.Value * 3));
+            app.GameFrame = min(n, app.GameFrame + stride);
+            drawGameFrame(app, app.GameFrame);
+
+            if app.GameFrame >= n
+                stopTimer(app, 'game');
+                app.BtnGPause.Enable = 'off';
+                finishGameRun(app);
+            end
+        end
+
+        function drawGameFrame(app, k)
+            r = app.GameRes;
+            f = struct('t', r.t(k), 'T_air', r.T_air(k), 'T_kernel', r.T_kernel(k), ...
+                'P_kPa', r.P_kPa(k), 'Q_in', r.Q_in(k), 'popped_pct', r.popped_pct(k), ...
+                'burnt_pct', r.burnt_pct(k), 'mode', r.mode(k), 'T_set', r.params.T_set);
+            app.GameAnim = drawPopper(app.AxGAnim, 'update', f, app.GameAnim);
+            app.LblGStats.Text = sprintf('t: %3.0fs | T_air: %5.1fC | T_k: %5.1fC | P: %5.1fkPa | Pop: %4.1f%% | E: %5.1fkJ', ...
+                r.t(k), r.T_air(k), r.T_kernel(k), r.P_kPa(k), r.popped_pct(k), r.E_in(k)/1000);
+            plotResults('temp',   app.AxGTemp,   r, k);
+            plotResults('pop',    app.AxGPop,    r, k);
+            plotResults('energy', app.AxGEnergy, r, k);
+        end
+
+        function finishGameRun(app)
+            ch = app.Challenges(app.CurIdx);
+            g  = dormChallenges('grade', app.GameRes, ch);
+            app.TblGScore.Data = g.tableData;
+
+            if g.passed
+                app.Completed(app.CurIdx) = true;
+                updateProgress(app);
+                app.TxtGNotes.BackgroundColor = [0.90 0.98 0.92];
+                app.TxtGNotes.Value = [{'CHALLENGE PASSED!'}, g.notes];
+            else
+                app.TxtGNotes.BackgroundColor = [1.00 0.93 0.93];
+                app.TxtGNotes.Value = [{'Not quite yet - check the FAIL rows above:'}, g.notes];
+            end
+        end
+
+        function toggleGamePause(app)
+            if isempty(app.GameTimer) || ~isa(app.GameTimer, 'timer') || ~isvalid(app.GameTimer)
+                return;
+            end
+            app.GamePaused = ~app.GamePaused;
+            app.BtnGPause.Text = pick(app.GamePaused, 'Resume', 'Pause');
+        end
+
+        function updateProgress(app)
+            done = sum(app.Completed);
+            tot  = numel(app.Challenges);
+            app.LblProgress.Text = sprintf('Dorm Party Challenges Completed: %d / %d', done, tot);
+            items = cell(1, tot);
+            for i = 1:tot
+                if app.Completed(i)
+                    items{i} = ['[Done] ' app.Challenges(i).name];
+                else
+                    items{i} = app.Challenges(i).name;
+                end
+            end
+            app.DdLevel.Items = items;
+        end
+
+        function sendGameToCompare(app)
+            pNow = getGameParams(app);
+            pOff = pNow; pOff.thermostatOn = false;
+            app.CaseA     = popcornModel(pOff);
+            app.CaseAName = 'Without Thermostat (Stock)';
+            app.CaseB     = popcornModel(pNow);
+            app.CaseBName = pick(pNow.thermostatOn, sprintf('With Thermostat (%.0f C)', pNow.T_set), 'Your Run (Thermostat OFF)');
+            refreshCompare(app);
+            app.TabGroup.SelectedTab = app.TabCompare;
+        end
+
+        % --- Free-Play callbacks ---
+        function resetFreePlay(app)
+            stopTimer(app, 'free');
+            app.SwFTherm.Value = 'ON';
+            app.SldFPow.Value  = 850;  app.LblFPow.Text  = 'Heater Power: 850 W';
+            app.SldFMass.Value = 0.10; app.LblFMass.Text = 'Kernel Mass: 0.10 kg';
+            app.SldFSet.Value  = 188;  app.LblFSet.Text  = 'Thermostat Setpoint: 188 C';
+            app.SldFHold.Value = 200;  app.LblFHold.Text = 'Hold Power: 200 W';
+            app.SldFAmb.Value  = 25;   app.LblFAmb.Text  = 'Room Temperature: 25 C';
+            updateFreeThermState(app);
+            runFreeSim(app, true);
+        end
+
+        function updateFreeThermState(app)
+            isOn = strcmp(app.SwFTherm.Value, 'ON');
+            en = pick(isOn, 'on', 'off');
+            app.SldFSet.Enable  = en;
+            app.SldFHold.Enable = en;
+        end
+
+        function p = getFreeParams(app)
+            p.thermostatOn = strcmp(app.SwFTherm.Value, 'ON');
+            p.Q_heater     = app.SldFPow.Value;
+            p.m_kernel     = app.SldFMass.Value;
+            p.T_set        = app.SldFSet.Value;
+            p.Q_hold       = app.SldFHold.Value;
+            p.T_amb        = app.SldFAmb.Value;
+            p.T_init       = app.SldFAmb.Value;
+        end
+
+        function runFreeSim(app, instant)
+            stopTimer(app, 'free');
+            app.FreeRes    = popcornModel(getFreeParams(app));
+            app.FreeAnim   = drawPopper(app.AxFAnim, 'init');
+            app.FreePaused = false;
+
+            if instant
+                app.FreeFrame = numel(app.FreeRes.t);
+                drawFreeFrame(app, app.FreeFrame);
+                showFreeSummary(app);
+                return;
+            end
+
+            app.FreeFrame = 1;
+            app.BtnFPause.Enable = 'on';
+            app.BtnFPause.Text   = 'Pause';
+            app.FreeTimer = timer('ExecutionMode', 'fixedSpacing', 'Period', 0.08, ...
+                'TimerFcn', @(~,~) stepFree(app));
+            start(app.FreeTimer);
+        end
+
+        function stepFree(app)
+            if isempty(app.UIFigure) || ~isvalid(app.UIFigure)
+                stopTimer(app, 'free'); return;
+            end
+            if app.FreePaused, return; end
+            n = numel(app.FreeRes.t);
+            app.FreeFrame = min(n, app.FreeFrame + 16);
+            drawFreeFrame(app, app.FreeFrame);
+            if app.FreeFrame >= n
+                stopTimer(app, 'free');
+                app.BtnFPause.Enable = 'off';
+                showFreeSummary(app);
+            end
+        end
+
+        function drawFreeFrame(app, k)
+            r = app.FreeRes;
+            f = struct('t', r.t(k), 'T_air', r.T_air(k), 'T_kernel', r.T_kernel(k), ...
+                'P_kPa', r.P_kPa(k), 'Q_in', r.Q_in(k), 'popped_pct', r.popped_pct(k), ...
+                'burnt_pct', r.burnt_pct(k), 'mode', r.mode(k), 'T_set', r.params.T_set);
+            app.FreeAnim = drawPopper(app.AxFAnim, 'update', f, app.FreeAnim);
+            app.LblFStats.Text = sprintf('t: %3.0fs | T_air: %5.1fC | T_k: %5.1fC | P: %5.1fkPa | Pop: %4.1f%% | E: %5.1fkJ', ...
+                r.t(k), r.T_air(k), r.T_kernel(k), r.P_kPa(k), r.popped_pct(k), r.E_in(k)/1000);
+            plotResults('temp',   app.AxFTemp,   r, k);
+            plotResults('pop',    app.AxFPop,    r, k);
+            plotResults('energy', app.AxFEnergy, r, k);
+        end
+
+        function showFreeSummary(app)
+            r = app.FreeRes;
+            t95 = pick(isnan(r.time_to_95), 'Did not reach 95%', sprintf('%.1f s', r.time_to_95));
+            lines = {
+                sprintf('Popped: %.1f%%   |   Burnt: %.1f%%   |   Time to 95%%: %s', r.final_popped, r.final_burnt, t95), ...
+                sprintf('Peak Air Temp: %.1f C   |   Peak Kernel Temp: %.1f C   |   Peak Pressure: %.1f kPa', r.peak_T_air, r.peak_T_kernel, r.peak_P), ...
+                sprintf('Total Energy: %.1f kJ   |   Thermal Efficiency: %.1f%%   |   1st Law Err: %.4f%%', r.total_energy_kJ, r.efficiency_pct, r.max_err_pct)
+            };
+            if r.peak_T_kernel >= 210 || r.final_burnt > 1
+                lines{end+1} = 'Warning: Temperature entered the Burn Zone (>210 C)!';
+                app.TxtFNotes.BackgroundColor = [1.00 0.93 0.93];
+            elseif r.final_popped < 90
+                lines{end+1} = 'Warning: Low popping yield — raise heater power or thermostat setpoint.';
+                app.TxtFNotes.BackgroundColor = [1.00 0.97 0.88];
+            else
+                lines{end+1} = 'Status: Batch stayed within safe temperature limits.';
+                app.TxtFNotes.BackgroundColor = [0.91 0.98 0.93];
+            end
+            app.TxtFNotes.Value = lines;
+        end
+
+        function toggleFreePause(app)
+            if isempty(app.FreeTimer) || ~isa(app.FreeTimer, 'timer') || ~isvalid(app.FreeTimer)
+                return;
+            end
+            app.FreePaused = ~app.FreePaused;
+            app.BtnFPause.Text = pick(app.FreePaused, 'Resume', 'Pause');
+        end
+
+        function saveToCompare(app, whichCase)
+            if ~isfield(app.FreeRes, 't')
+                runFreeSim(app, true);
+            end
+            p = app.FreeRes.params;
+            label = pick(p.thermostatOn, ...
+                sprintf('Therm ON (%.0fW/%.0fW, %.0fC, %.2fkg)', p.Q_heater, p.Q_hold, p.T_set, p.m_kernel), ...
+                sprintf('Therm OFF (%.0fW, %.2fkg)', p.Q_heater, p.m_kernel));
+            if strcmp(whichCase, 'A')
+                app.CaseA = app.FreeRes; app.CaseAName = label;
+            else
+                app.CaseB = app.FreeRes; app.CaseBName = label;
+            end
+            refreshCompare(app);
+            uialert(app.UIFigure, ['Saved as Case ' whichCase ': ' label], 'Saved', 'Icon', 'success');
+        end
+
+        % --- Compare tab callbacks ---
+        function loadDefaultComparison(app)
+            app.CaseA     = popcornModel(struct('thermostatOn', false));
+            app.CaseAName = 'Without Thermostat (Stock Dash 850 W)';
+            app.CaseB     = popcornModel(struct('thermostatOn', true));
+            app.CaseBName = 'With Thermostat (188 C Setpoint / 200 W Hold)';
+            refreshCompare(app);
+        end
+
+        function refreshCompare(app)
+            if ~isfield(app.CaseA, 't') || ~isfield(app.CaseB, 't')
+                return;
+            end
+            a = app.CaseA; b = app.CaseB;
+            app.LblCaseA.Text = ['Case A (Red):   ' app.CaseAName];
+            app.LblCaseB.Text = ['Case B (Green): ' app.CaseBName];
+
+            dE    = b.total_energy_kJ - a.total_energy_kJ;
+            dEpct = 100 * dE / max(a.total_energy_kJ, 1e-6);
+
+            app.TblCompare.Data = {
+                'Popped [%]',          sprintf('%.1f %%', a.final_popped),    sprintf('%.1f %%', b.final_popped),    sprintf('%+.1f %%', b.final_popped - a.final_popped);
+                'Burnt [%]',           sprintf('%.1f %%', a.final_burnt),     sprintf('%.1f %%', b.final_burnt),     sprintf('%+.1f %%', b.final_burnt - a.final_burnt);
+                'Peak Air Temp [C]',   sprintf('%.1f C',  a.peak_T_air),      sprintf('%.1f C',  b.peak_T_air),      sprintf('%+.1f C',  b.peak_T_air - a.peak_T_air);
+                'Peak Kernel Temp [C]',sprintf('%.1f C',  a.peak_T_kernel),   sprintf('%.1f C',  b.peak_T_kernel),   sprintf('%+.1f C',  b.peak_T_kernel - a.peak_T_kernel);
+                'Peak Pressure [kPa]', sprintf('%.1f kPa',a.peak_P),          sprintf('%.1f kPa',b.peak_P),          sprintf('%+.1f kPa',b.peak_P - a.peak_P);
+                'Energy Used [kJ]',    sprintf('%.1f kJ', a.total_energy_kJ), sprintf('%.1f kJ', b.total_energy_kJ), sprintf('%+.1f kJ (%.0f%%)', dE, dEpct);
+                'Efficiency [%]',      sprintf('%.1f %%', a.efficiency_pct),  sprintf('%.1f %%', b.efficiency_pct),  sprintf('%+.1f %%', b.efficiency_pct - a.efficiency_pct)
+            };
+
+            plotResults('compare', app.AxCTemp, app.AxCPop, app.AxCPow, a, b);
+        end
+
+        function stopTimer(app, whichOne)
+            if strcmp(whichOne, 'game')
+                if ~isempty(app.GameTimer) && isa(app.GameTimer, 'timer') && isvalid(app.GameTimer)
+                    stop(app.GameTimer); delete(app.GameTimer);
+                end
+                app.GameTimer = [];
+            else
+                if ~isempty(app.FreeTimer) && isa(app.FreeTimer, 'timer') && isvalid(app.FreeTimer)
+                    stop(app.FreeTimer); delete(app.FreeTimer);
+                end
+                app.FreeTimer = [];
+            end
+        end
+    end
+end
+
+function val = pick(cond, a, b)
+    if cond, val = a; else, val = b; end
+end
