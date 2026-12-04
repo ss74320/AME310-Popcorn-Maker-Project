@@ -3,6 +3,9 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 % closed-transient Dash popcorn maker with a thermostat upgrade.
 %
 % Run by typing: DormPartyPopcornApp
+% Keep this file and the four supporting .m files in the same folder.
+% Properties store UI handles and simulation state; methods create the UI
+% and respond to user actions. The timer replays precomputed model results.
 
     properties (Access = public)
         UIFigure    matlab.ui.Figure
@@ -93,6 +96,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
     methods (Access = public)
         function app = DormPartyPopcornApp()
+            % Constructor: build the interface, load starting data, and show the window.
             appDir = fileparts(mfilename('fullpath'));
             if ~isempty(appDir)
                 addpath(appDir);
@@ -115,6 +119,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function delete(app)
+            % Destructor: stop both playback timers before closing the window.
             stopTimer(app, 'game');
             stopTimer(app, 'free');
             if ~isempty(app.UIFigure) && isvalid(app.UIFigure)
@@ -125,6 +130,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
     methods (Access = private)
         function buildUI(app)
+            % Create the parent figure and tabs before adding individual controls.
             app.UIFigure = uifigure('Visible', 'off');
             app.UIFigure.Name = 'Dorm Party Popcorn Maker - Thermodynamics Simulator';
             app.UIFigure.Position = [80 50 1320 800];
@@ -245,31 +251,41 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             lg.RowSpacing = 4;
 
             lbl = uilabel(lg, 'Text', 'Choose a Dorm Party Challenge:', 'FontWeight', 'bold');
-            lbl.Layout.Row = 1; lbl.Layout.Column = [1 2];
+            lbl.Layout.Row = 1;
+            lbl.Layout.Column = [1 2];
 
-            names = arrayfun(@(c) c.name, app.Challenges, 'UniformOutput', false);
+            % Build the dropdown labels using a simple loop.
+            names = cell(1, numel(app.Challenges));
+            for i = 1:numel(app.Challenges)
+                names{i} = app.Challenges(i).name;
+            end
             app.DdLevel = uidropdown(lg, 'Items', names, 'ItemsData', 1:numel(app.Challenges), ...
                 'Value', 1, 'ValueChangedFcn', @(s,~) loadChallenge(app, s.Value));
-            app.DdLevel.Layout.Row = 2; app.DdLevel.Layout.Column = [1 2];
+            app.DdLevel.Layout.Row = 2;
+            app.DdLevel.Layout.Column = [1 2];
 
             app.TxtStory = uitextarea(lg, 'Editable', 'off', 'FontSize', 11, ...
                 'BackgroundColor', [1.00 0.98 0.93]);
-            app.TxtStory.Layout.Row = 3; app.TxtStory.Layout.Column = [1 2];
+            app.TxtStory.Layout.Row = 3;
+            app.TxtStory.Layout.Column = [1 2];
 
             app.LblInfo = uilabel(lg, 'Text', '', 'FontSize', 10.5, 'FontWeight', 'bold', ...
                 'FontColor', [0.22 0.30 0.42]);
-            app.LblInfo.Layout.Row = 4; app.LblInfo.Layout.Column = [1 2];
+            app.LblInfo.Layout.Row = 4;
+            app.LblInfo.Layout.Column = [1 2];
 
             lTh = uilabel(lg, 'Text', 'Thermostat Switch:', 'FontWeight', 'bold', 'FontColor', [0.08 0.45 0.24]);
             lTh.Layout.Row = 5; lTh.Layout.Column = 1;
             app.SwGTherm = uiswitch(lg, 'slider', 'Items', {'OFF', 'ON'}, 'Value', 'OFF', ...
                 'ValueChangedFcn', @(~,~) updateGameThermState(app));
-            app.SwGTherm.Layout.Row = 5; app.SwGTherm.Layout.Column = 2;
+            app.SwGTherm.Layout.Row = 5;
+            app.SwGTherm.Layout.Column = 2;
 
             lSp = uilabel(lg, 'Text', 'Animation Speed:', 'FontWeight', 'bold');
             lSp.Layout.Row = 6; lSp.Layout.Column = 1;
             app.DdSpeed = uidropdown(lg, 'Items', {'2x', '5x', '10x'}, 'ItemsData', [2 5 10], 'Value', 5);
-            app.DdSpeed.Layout.Row = 6; app.DdSpeed.Layout.Column = 2;
+            app.DdSpeed.Layout.Row = 6;
+            app.DdSpeed.Layout.Column = 2;
 
             [app.LblGPow,  app.SldGPow]  = addSlider(app, lg, 7,  'Heater Power: %.0f W', [400 1200], 850);
             [app.LblGSet,  app.SldGSet]  = addSlider(app, lg, 9,  'Thermostat Setpoint: %.0f C', [170 220], 188);
@@ -282,7 +298,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
             app.BtnGPause = uibutton(lg, 'push', 'Text', 'Pause', 'FontWeight', 'bold', 'Enable', 'off', ...
                 'ButtonPushedFcn', @(~,~) toggleGamePause(app));
-            app.BtnGPause.Layout.Row = 13; app.BtnGPause.Layout.Column = 2;
+            app.BtnGPause.Layout.Row = 13;
+            app.BtnGPause.Layout.Column = 2;
 
             bFast = uibutton(lg, 'push', 'Text', 'Instant Result', 'FontWeight', 'bold', ...
                 'BackgroundColor', [0.18 0.44 0.72], 'FontColor', 'w', ...
@@ -349,7 +366,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             lTh.Layout.Row = 1; lTh.Layout.Column = 1;
             app.SwFTherm = uiswitch(lg, 'slider', 'Items', {'OFF', 'ON'}, 'Value', 'ON', ...
                 'ValueChangedFcn', @(~,~) updateFreeThermState(app));
-            app.SwFTherm.Layout.Row = 1; app.SwFTherm.Layout.Column = 2;
+            app.SwFTherm.Layout.Row = 1;
+            app.SwFTherm.Layout.Column = 2;
 
             [app.LblFPow,  app.SldFPow]  = addSlider(app, lg, 2,  'Heater Power: %.0f W', [400 1200], 850);
             [app.LblFMass, app.SldFMass] = addSlider(app, lg, 4,  'Kernel Mass: %.2f kg', [0.05 0.25], 0.10);
@@ -364,7 +382,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
             app.BtnFPause = uibutton(lg, 'push', 'Text', 'Pause', 'FontWeight', 'bold', 'Enable', 'off', ...
                 'ButtonPushedFcn', @(~,~) toggleFreePause(app));
-            app.BtnFPause.Layout.Row = 13; app.BtnFPause.Layout.Column = 2;
+            app.BtnFPause.Layout.Row = 13;
+            app.BtnFPause.Layout.Column = 2;
 
             bFast = uibutton(lg, 'push', 'Text', 'Instant Run', 'FontWeight', 'bold', ...
                 'BackgroundColor', [0.18 0.44 0.72], 'FontColor', 'w', ...
@@ -435,27 +454,33 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
             p2 = uipanel(g, 'Title', 'Temperature Comparison', 'FontWeight', 'bold', 'BackgroundColor', 'w');
             p2.Layout.Row = 1; p2.Layout.Column = 2;
-            g2 = uigridlayout(p2, [1 1]); g2.Padding = [6 6 6 6];
+            g2 = uigridlayout(p2, [1 1]);
+            g2.Padding = [6 6 6 6];
             app.AxCTemp = uiaxes(g2);
 
             p3 = uipanel(g, 'Title', 'Popped vs. Burnt Comparison', 'FontWeight', 'bold', 'BackgroundColor', 'w');
             p3.Layout.Row = 2; p3.Layout.Column = 1;
-            g3 = uigridlayout(p3, [1 1]); g3.Padding = [6 6 6 6];
+            g3 = uigridlayout(p3, [1 1]);
+            g3.Padding = [6 6 6 6];
             app.AxCPop = uiaxes(g3);
 
             p4 = uipanel(g, 'Title', 'Heater Power & Pressure', 'FontWeight', 'bold', 'BackgroundColor', 'w');
             p4.Layout.Row = 2; p4.Layout.Column = 2;
-            g4 = uigridlayout(p4, [1 1]); g4.Padding = [6 6 6 6];
+            g4 = uigridlayout(p4, [1 1]);
+            g4.Padding = [6 6 6 6];
             app.AxCPow = uiaxes(g4);
         end
 
         function [lbl, sld] = addSlider(~, grid, startRow, fmt, lims, initVal)
+            % Create a label and slider; callbacks refresh the label as the value changes.
             lbl = uilabel(grid, 'Text', sprintf(fmt, initVal), 'FontWeight', 'bold');
-            lbl.Layout.Row = startRow; lbl.Layout.Column = [1 2];
+            lbl.Layout.Row = startRow;
+            lbl.Layout.Column = [1 2];
             sld = uislider(grid, 'Limits', lims, 'Value', initVal, ...
                 'ValueChangingFcn', @(~,e) set(lbl, 'Text', sprintf(fmt, e.Value)), ...
                 'ValueChangedFcn',  @(~,e) set(lbl, 'Text', sprintf(fmt, e.Value)));
-            sld.Layout.Row = startRow + 1; sld.Layout.Column = [1 2];
+            sld.Layout.Row = startRow + 1;
+            sld.Layout.Column = [1 2];
         end
 
         % ======================== CALLBACKS ========================
@@ -471,9 +496,12 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             app.TxtStory.Value = {ch.desc};
             app.LblInfo.Text   = sprintf('Batch: %.2f kg kernels  |  Room Temp: %d C', ch.m_kernel, ch.T_amb);
 
-            app.SldGPow.Value  = ch.start.Q_heater; app.LblGPow.Text  = sprintf('Heater Power: %.0f W', ch.start.Q_heater);
-            app.SldGSet.Value  = ch.start.T_set;    app.LblGSet.Text  = sprintf('Thermostat Setpoint: %.0f C', ch.start.T_set);
-            app.SldGHold.Value = ch.start.Q_hold;   app.LblGHold.Text = sprintf('Hold Power: %.0f W', ch.start.Q_hold);
+            app.SldGPow.Value  = ch.start.Q_heater;
+            app.LblGPow.Text  = sprintf('Heater Power: %.0f W', ch.start.Q_heater);
+            app.SldGSet.Value  = ch.start.T_set;
+            app.LblGSet.Text  = sprintf('Thermostat Setpoint: %.0f C', ch.start.T_set);
+            app.SldGHold.Value = ch.start.Q_hold;
+            app.LblGHold.Text = sprintf('Hold Power: %.0f W', ch.start.Q_hold);
             app.SwGTherm.Value = pick(ch.start.thermostatOn, 'ON', 'OFF');
             updateGameThermState(app);
 
@@ -494,11 +522,18 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             app.GamePaused       = false;
 
             app.GameAnim = drawPopper(app.AxGAnim, 'init');
-            cla(app.AxGTemp); title(app.AxGTemp, 'Air & Kernel Temperature vs. Time'); grid(app.AxGTemp, 'on');
-            yyaxis(app.AxGPop, 'right'); cla(app.AxGPop);
-            yyaxis(app.AxGPop, 'left');  cla(app.AxGPop);
-            title(app.AxGPop, 'Popping Progress & Chamber Pressure'); grid(app.AxGPop, 'on');
-            cla(app.AxGEnergy); title(app.AxGEnergy, 'First Law Energy Balance'); grid(app.AxGEnergy, 'on');
+            cla(app.AxGTemp);
+            title(app.AxGTemp, 'Air & Kernel Temperature vs. Time');
+            grid(app.AxGTemp, 'on');
+            yyaxis(app.AxGPop, 'right');
+            cla(app.AxGPop);
+            yyaxis(app.AxGPop, 'left');
+            cla(app.AxGPop);
+            title(app.AxGPop, 'Popping Progress & Chamber Pressure');
+            grid(app.AxGPop, 'on');
+            cla(app.AxGEnergy);
+            title(app.AxGEnergy, 'First Law Energy Balance');
+            grid(app.AxGEnergy, 'on');
         end
 
         function updateGameThermState(app)
@@ -520,6 +555,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function runGameSim(app, instant)
+            % Calculate the entire simulation first, then display it instantly or replay it.
             stopTimer(app, 'game');
             app.GameRes    = popcornModel(getGameParams(app));
             app.GameAnim   = drawPopper(app.AxGAnim, 'init');
@@ -543,10 +579,14 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function stepGame(app)
+            % Timer callback: advance the displayed frame unless playback is paused.
             if isempty(app.UIFigure) || ~isvalid(app.UIFigure)
-                stopTimer(app, 'game'); return;
+                stopTimer(app, 'game');
+                return;
             end
-            if app.GamePaused, return; end
+            if app.GamePaused
+                return;
+            end
 
             n = numel(app.GameRes.t);
             stride = max(1, round(app.DdSpeed.Value * 3));
@@ -562,9 +602,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
         function drawGameFrame(app, k)
             r = app.GameRes;
-            f = struct('t', r.t(k), 'T_air', r.T_air(k), 'T_kernel', r.T_kernel(k), ...
-                'P_kPa', r.P_kPa(k), 'Q_in', r.Q_in(k), 'popped_pct', r.popped_pct(k), ...
-                'burnt_pct', r.burnt_pct(k), 'mode', r.mode(k), 'T_set', r.params.T_set);
+            f = makeFrameData(app, r, k);
             app.GameAnim = drawPopper(app.AxGAnim, 'update', f, app.GameAnim);
             app.LblGStats.Text = sprintf('t: %3.0fs | T_air: %5.1fC | T_k: %5.1fC | P: %5.1fkPa | Pop: %4.1f%% | E: %5.1fkJ', ...
                 r.t(k), r.T_air(k), r.T_kernel(k), r.P_kPa(k), r.popped_pct(k), r.E_in(k)/1000);
@@ -574,6 +612,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function finishGameRun(app)
+            % Grade the completed simulation and update the challenge progress.
             ch = app.Challenges(app.CurIdx);
             g  = dormChallenges('grade', app.GameRes, ch);
             app.TblGScore.Data = g.tableData;
@@ -614,7 +653,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
         function sendGameToCompare(app)
             pNow = getGameParams(app);
-            pOff = pNow; pOff.thermostatOn = false;
+            pOff = pNow;
+            pOff.thermostatOn = false;
             app.CaseA     = popcornModel(pOff);
             app.CaseAName = 'Without Thermostat (Stock)';
             app.CaseB     = popcornModel(pNow);
@@ -627,11 +667,16 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         function resetFreePlay(app)
             stopTimer(app, 'free');
             app.SwFTherm.Value = 'ON';
-            app.SldFPow.Value  = 850;  app.LblFPow.Text  = 'Heater Power: 850 W';
-            app.SldFMass.Value = 0.10; app.LblFMass.Text = 'Kernel Mass: 0.10 kg';
-            app.SldFSet.Value  = 188;  app.LblFSet.Text  = 'Thermostat Setpoint: 188 C';
-            app.SldFHold.Value = 200;  app.LblFHold.Text = 'Hold Power: 200 W';
-            app.SldFAmb.Value  = 25;   app.LblFAmb.Text  = 'Room Temperature: 25 C';
+            app.SldFPow.Value  = 850;
+            app.LblFPow.Text  = 'Heater Power: 850 W';
+            app.SldFMass.Value = 0.10;
+            app.LblFMass.Text = 'Kernel Mass: 0.10 kg';
+            app.SldFSet.Value  = 188;
+            app.LblFSet.Text  = 'Thermostat Setpoint: 188 C';
+            app.SldFHold.Value = 200;
+            app.LblFHold.Text = 'Hold Power: 200 W';
+            app.SldFAmb.Value  = 25;
+            app.LblFAmb.Text  = 'Room Temperature: 25 C';
             updateFreeThermState(app);
             runFreeSim(app, true);
         end
@@ -654,6 +699,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function runFreeSim(app, instant)
+            % Calculate free-play results before starting animation playback.
             stopTimer(app, 'free');
             app.FreeRes    = popcornModel(getFreeParams(app));
             app.FreeAnim   = drawPopper(app.AxFAnim, 'init');
@@ -675,10 +721,14 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function stepFree(app)
+            % Advance the free-play animation by 16 stored time samples.
             if isempty(app.UIFigure) || ~isvalid(app.UIFigure)
-                stopTimer(app, 'free'); return;
+                stopTimer(app, 'free');
+                return;
             end
-            if app.FreePaused, return; end
+            if app.FreePaused
+                return;
+            end
             n = numel(app.FreeRes.t);
             app.FreeFrame = min(n, app.FreeFrame + 16);
             drawFreeFrame(app, app.FreeFrame);
@@ -691,9 +741,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
         function drawFreeFrame(app, k)
             r = app.FreeRes;
-            f = struct('t', r.t(k), 'T_air', r.T_air(k), 'T_kernel', r.T_kernel(k), ...
-                'P_kPa', r.P_kPa(k), 'Q_in', r.Q_in(k), 'popped_pct', r.popped_pct(k), ...
-                'burnt_pct', r.burnt_pct(k), 'mode', r.mode(k), 'T_set', r.params.T_set);
+            f = makeFrameData(app, r, k);
             app.FreeAnim = drawPopper(app.AxFAnim, 'update', f, app.FreeAnim);
             app.LblFStats.Text = sprintf('t: %3.0fs | T_air: %5.1fC | T_k: %5.1fC | P: %5.1fkPa | Pop: %4.1f%% | E: %5.1fkJ', ...
                 r.t(k), r.T_air(k), r.T_kernel(k), r.P_kPa(k), r.popped_pct(k), r.E_in(k)/1000);
@@ -732,6 +780,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function saveToCompare(app, whichCase)
+            % Save the most recently calculated free-play run, not unsubmitted slider edits.
             if ~isfield(app.FreeRes, 't')
                 runFreeSim(app, true);
             end
@@ -740,9 +789,11 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
                 sprintf('Therm ON (%.0fW/%.0fW, %.0fC, %.2fkg)', p.Q_heater, p.Q_hold, p.T_set, p.m_kernel), ...
                 sprintf('Therm OFF (%.0fW, %.2fkg)', p.Q_heater, p.m_kernel));
             if strcmp(whichCase, 'A')
-                app.CaseA = app.FreeRes; app.CaseAName = label;
+                app.CaseA = app.FreeRes;
+                app.CaseAName = label;
             else
-                app.CaseB = app.FreeRes; app.CaseBName = label;
+                app.CaseB = app.FreeRes;
+                app.CaseBName = label;
             end
             refreshCompare(app);
             uialert(app.UIFigure, ['Saved as Case ' whichCase ': ' label], 'Saved', 'Icon', 'success');
@@ -758,10 +809,12 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         end
 
         function refreshCompare(app)
+            % Update the summary table and three comparison plots.
             if ~isfield(app.CaseA, 't') || ~isfield(app.CaseB, 't')
                 return;
             end
-            a = app.CaseA; b = app.CaseB;
+            a = app.CaseA;
+            b = app.CaseB;
             app.LblCaseA.Text = ['Case A (Red):   ' app.CaseAName];
             app.LblCaseB.Text = ['Case B (Green): ' app.CaseBName];
 
@@ -781,15 +834,32 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             plotResults('compare', app.AxCTemp, app.AxCPop, app.AxCPow, a, b);
         end
 
+        function f = makeFrameData(~, r, k)
+            % Extract one time sample for drawPopper. The full result stays
+            % available for plotting the history from time zero to frame k.
+            f.t = r.t(k);
+            f.T_air = r.T_air(k);
+            f.T_kernel = r.T_kernel(k);
+            f.P_kPa = r.P_kPa(k);
+            f.Q_in = r.Q_in(k);
+            f.popped_pct = r.popped_pct(k);
+            f.burnt_pct = r.burnt_pct(k);
+            f.mode = r.mode(k);
+            f.T_set = r.params.T_set;
+        end
+
         function stopTimer(app, whichOne)
+            % Release the selected timer so old callbacks do not continue running.
             if strcmp(whichOne, 'game')
                 if ~isempty(app.GameTimer) && isa(app.GameTimer, 'timer') && isvalid(app.GameTimer)
-                    stop(app.GameTimer); delete(app.GameTimer);
+                    stop(app.GameTimer);
+                    delete(app.GameTimer);
                 end
                 app.GameTimer = [];
             else
                 if ~isempty(app.FreeTimer) && isa(app.FreeTimer, 'timer') && isvalid(app.FreeTimer)
-                    stop(app.FreeTimer); delete(app.FreeTimer);
+                    stop(app.FreeTimer);
+                    delete(app.FreeTimer);
                 end
                 app.FreeTimer = [];
             end
@@ -798,5 +868,9 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 end
 
 function val = pick(cond, a, b)
-    if cond, val = a; else, val = b; end
+    if cond
+        val = a;
+    else
+        val = b;
+    end
 end
