@@ -542,7 +542,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             app.BtnGPause.Text   = 'Pause';
             app.GamePaused       = false;
 
-            app.GameAnim = drawPopper(app.AxGAnim, 'init');
+            app.GameAnim = drawPopper(app.AxGAnim, 'init', app.CurIdx);
             cla(app.AxGTemp);
             title(app.AxGTemp, 'Air & Kernel Temperature vs. Time');
             grid(app.AxGTemp, 'on');
@@ -579,7 +579,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             % Calculate the entire simulation first, then display it instantly or replay it.
             stopTimer(app, 'game');
             app.GameRes    = popcornModel(getGameParams(app));
-            app.GameAnim   = drawPopper(app.AxGAnim, 'init');
+            app.GameAnim   = drawPopper(app.AxGAnim, 'init', app.CurIdx);
             app.GamePaused = false;
 
             if instant
