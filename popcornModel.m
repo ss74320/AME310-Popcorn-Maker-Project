@@ -1,7 +1,9 @@
 function res = popcornModel(params)
 % POPCORNMODEL Simulate the virtual closed-chamber popcorn maker.
+% Usage: res = popcornModel() or res = popcornModel(params)
+% params is a structure containing optional parameter overrides.
 % Temperatures are in Celsius except in ideal-gas calculations.
-% T_air represents the combined air,and plate thermal node.
+% T_air represents the combined air and plate thermal node.
 
     %% 1. Load settings
     p = defaultParameters();
@@ -13,7 +15,12 @@ function res = popcornModel(params)
         end
     end
 
-    %% 2. Mass and Thermal Capacitances
+    % Fan speed is a percentage; constant throughout a trial.
+    validateattributes(p.fanSpeed, {'numeric'}, {'scalar','real','finite','>=',0,'<=',100});
+    S = double(p.fanOn) * p.fanSpeed / 100;
+    p.fanPower = p.fanMaxPower * S^3;
+
+    %% 2. Calculate mass and thermal capacitances
     T0_K = p.T_init + 273.15;
     % Convert initial pressure from kPa to Pa before using PV = mRT.
     m_air = (p.P_init * 1000 * p.V_chamber) / (p.R_air * T0_K);
@@ -21,7 +28,7 @@ function res = popcornModel(params)
     C_air_plate = m_air * p.cv_air + p.m_plate * p.c_plate;
     C_kernel = p.m_kernel * p.c_kernel;
     % Assumed scaling of effective heat transfer with batch mass.
-    hA_ak = p.hA_ref * (p.m_kernel / 0.10)^(2/3);
+    hA_ak = p.hA_ref * (p.m_kernel / 0.10)^(2/3) * (1 + p.fanEnhancement*S);
 
     %% 3. Create time vector and preallocate result arrays
     dt = p.dt;
@@ -106,7 +113,12 @@ function res = popcornModel(params)
     res.T_air = T_air;
     res.T_kernel = T_kernel;
     res.P_kPa = P_kPa;
-    res.Q_in = Q_in;
+    res.Q_in = Q_in; % heater only
+    res.W_fan = p.fanPower * ones(size(t));
+    res.P_total = Q_in + res.W_fan;
+    res.E_fan = p.fanPower * t;
+    res.E_heater = E_in - res.E_fan;
+    res.hA_effective = hA_ak;
     res.Q_loss = Q_loss;
     res.Q_pop = Q_pop;
     res.popped_pct = popped_pct;
@@ -132,6 +144,10 @@ end
 %% Local function: default simulation parameters
 function p = defaultParameters()
     % Operating settings
+    p.fanOn = false;
+    p.fanSpeed = 60;       % percent
+    p.fanMaxPower = 30;    % W, assumed electrical input at full speed
+    p.fanEnhancement = 0.5; % assumed maximum conductance increase
     p.Q_heater = 850;      % W
     p.m_kernel = 0.10;     % kg
     p.T_amb = 25;          % C
@@ -204,10 +220,10 @@ function dydt = getDerivatives(y, Q_in, C1, C2, hA_ak, p)
     Q_pop = p.m_kernel * p.h_pop * df_pop;
     df_brn = burnRate(Tk, Ta, fb, p);
     % First law for each thermal node [K/s].
-    dTa = (Q_in - Q_ak - Q_loss) / C1;
+    dTa = (Q_in + p.fanPower - Q_ak - Q_loss) / C1;
     dTk = (Q_ak - Q_pop) / C2;
     % Energy derivatives are powers [J/s].
-    dydt = [dTa; dTk; df_pop; df_brn; Q_in; Q_loss; Q_pop];
+    dydt = [dTa; dTk; df_pop; df_brn; Q_in + p.fanPower; Q_loss; Q_pop];
 end
 
 %% Local function: empirical popping rate
