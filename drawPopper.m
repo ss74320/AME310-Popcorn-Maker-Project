@@ -1,5 +1,8 @@
 function state = drawPopper(ax, action, data, state)
 % Three-dimensional visual renderer. All motion is illustrative.
+    if nargin < 2
+        error('drawPopper:Inputs','Run DormPartyPopcornApp, not drawPopper directly.');
+    end
     switch lower(action)
         case 'init'
             if nargin < 3 || isempty(data), data = 0; end
@@ -104,6 +107,19 @@ function state = initializePopper(ax, theme)
     state.wasPop = false(nK,1);
     state.popTime = zeros(nK,1);
 
+    %% Fan window and recirculating airflow (illustrative)
+    th = linspace(0,2*pi,60);
+    plot3(ax, 2.35+0.43*cos(th), -2.35+0*th, 0.95+0.43*sin(th), 'Color',[0.25 0.65 0.9],'LineWidth',2);
+    state.hFan = gobjects(4,1);
+    for j=1:4
+        state.hFan(j)=plot3(ax,NaN,NaN,NaN,'Color',[0.25 0.65 0.9],'LineWidth',4);
+    end
+    state.hFanTxt=text(ax,2.35,-2.5,0.35,'Fan OFF','Color','w','FontSize',8,'HorizontalAlignment','center');
+    state.hFlow=gobjects(4,1);
+    for j=1:4
+        state.hFlow(j)=quiver3(ax,0,0,0,0,0,0,0,'Color',[0.1 0.65 0.95],'LineWidth',2,'Visible','off');
+    end
+
     %% Heat waves and smoke
     state.waveZ = linspace(2.0,4.2,30);
     state.hWaves = gobjects(3,1);
@@ -152,6 +168,20 @@ function state = updatePopper(data,state)
     %% Read the current frame
     t = data.t; Ta = data.T_air; Tk = data.T_kernel;
     Qin = data.Q_in; pop = data.popped_pct; burn = data.burnt_pct;
+    S = 0;
+    if isfield(data,'fanSpeed'), S = data.fanSpeed/100; end
+    for j=1:4
+        a = (j-1)*pi/2 + 12*S*t;
+        state.hFan(j).XData = 2.35+[0.05 0.35]*cos(a);
+        state.hFan(j).YData = [-2.5 -2.5];
+        state.hFan(j).ZData = 0.95+[0.05 0.35]*sin(a);
+        h = state.hFlow(j);
+        h.XData = (j-2.5)*0.85; h.YData = -0.5;
+        h.ZData = 2+mod(t*S+j*0.3,1.3);
+        h.UData = 0; h.VData = 0; h.WData = 0.3+0.8*S;
+        if S>0, h.Visible='on'; else, h.Visible='off'; end
+    end
+    state.hFanTxt.String = sprintf('Fan %.0f%%',100*S);
     hot = min(max((Ta-25)/185,0),1);
     glow = min(max(Qin/1000,0),1);
     state.hAir.FaceColor = (1-hot)*[0.83 0.93 1]+hot*[1 0.58 0.32];
@@ -174,12 +204,12 @@ function state = updatePopper(data,state)
         a = state.angle(k)+0.45*t;
         r = state.radius(k);
         x = r*cos(a); y = r*sin(a);
-        z = 1.90+0.04*abs(sin(4*t+state.phase(k)));
+        z = 1.90+(0.04+0.65*S)*abs(sin((4+4*S)*t+state.phase(k)));
         if isPop(k)
             % Brief jump when popping, followed by settling into the pile.
             age = max(0,t-state.popTime(k));
             jump = 0.9*abs(sin(6*age))*exp(-1.8*age);
-            z = 2.05+0.65*(1-r/2.6)*pop/100+jump;
+            z = 2.05+0.65*(1-r/2.6)*pop/100+jump+0.65*S*abs(sin(5*t+state.phase(k)));
             state.hKernel(k).Visible = 'off';
             for j = 1:3
                 h = state.hFluff(k,j);
@@ -294,10 +324,15 @@ function drawRoom(ax, theme)
     end
     switch theme
         case 1
-            wallRect(ax,-4.2,-1.6,2.6,5.6,4.3,[.12 .12 .22]);
-            text(ax,-2.9,4.2,4.1,'MOVIE','Color',[1 .85 .55],'FontWeight','bold','HorizontalAlignment','center');
-            wallRect(ax,1.3,4.2,3.0,5.9,4.3,[.66 .65 .85]);
-            text(ax,2.75,4.2,4.4,'3  2  1','Color',[.25 .22 .45],'FontSize',14,'HorizontalAlignment','center');
+            % Wall-mounted TV with a dark screen and Netflix-style N.
+            wallRect(ax,-4.2,-1.2,3.3,5.15,4.3,[.10 .10 .14]);
+            wallRect(ax,-4.10,-1.30,3.40,5.05,4.25,[.035 .035 .055]);
+            text(ax,-2.7,4.18,4.22,'N','Color',[.90 .03 .06], ...
+                'FontSize',26,'FontWeight','bold','HorizontalAlignment','center');
+            % TV stand and wooden shelf.
+            wallRect(ax,-2.85,-2.55,3.05,3.30,4.24,[.12 .12 .15]);
+            wallRect(ax,-3.35,-2.05,2.96,3.06,4.22,[.12 .12 .15]);
+            wallRect(ax,-4.3,-1.1,2.76,2.94,4.18,[.76 .49 .27]);
             x=linspace(-4.2,4.2,13); z=7.8-.55*sin(linspace(0,pi,13));
             plot3(ax,x,4.2+0*x,z,'Color',[.12 .10 .16]);
             scatter3(ax,x,4.1+0*x,z,35,[1 .83 .35],'filled');
