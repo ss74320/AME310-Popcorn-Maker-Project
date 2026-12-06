@@ -2,7 +2,8 @@ function state = drawPopper(ax, action, data, state)
 % Three-dimensional visual renderer. All motion is illustrative.
     switch lower(action)
         case 'init'
-            state = initializePopper(ax);
+            if nargin < 3 || isempty(data), data = 0; end
+            state = initializePopper(ax, data);
         case 'update'
             state = updatePopper(data, state);
         otherwise
@@ -10,13 +11,13 @@ function state = drawPopper(ax, action, data, state)
     end
 end
 
-function state = initializePopper(ax)
+function state = initializePopper(ax, theme)
     %% Set up the three-dimensional scene
     state = struct();
     cla(ax, 'reset');
     hold(ax, 'on');
     axis(ax, 'equal');
-    xlim(ax, [-4.5 4.5]); ylim(ax, [-4.5 4.5]); zlim(ax, [-0.2 7.8]);
+    xlim(ax, [-4.5 4.5]); ylim(ax, [-4.5 4.5]); zlim(ax, [-0.8 8.5]);
     view(ax, 0, 12);
     ax.Projection = 'orthographic';
     ax.Color = [0.97 0.98 0.99];
@@ -25,7 +26,8 @@ function state = initializePopper(ax)
     ax.SortMethod = 'depth';
 
     %% Machine body and metallic heating plate
-    disk(ax, 3.65, 0, [0.85 0.87 0.89]);
+    drawRoom(ax, theme);
+    disk(ax, 3.65, 0.01, [0.43 0.30 0.22]);
     % A radius profile produces rounded edges on the base.
     [X,Y,Z] = cylinder([2.85 3.12 3.25 3.25 3.10], 80);
     Z = 0.15 + 1.55*Z;
@@ -126,14 +128,17 @@ function state = initializePopper(ax)
     state.hPowTxt = text(ax,0,-3.35,0.72,'Heater: 0 W', ...
         'HorizontalAlignment','center','Color',[0.82 0.90 1],'FontSize',8);
     text(ax,0,0,6.32,'Closed Chamber (Constant Volume)', ...
-        'HorizontalAlignment','center','FontSize',9,'FontWeight','bold');
+        'HorizontalAlignment','center','FontSize',9,'FontWeight','bold', ...
+        'BackgroundColor',[0.96 0.96 0.98],'Margin',1);
     state.hBanner = text(ax,0,0,7.55,'Ready - adjust settings and press Run', ...
         'HorizontalAlignment','center','FontSize',10,'FontWeight','bold', ...
         'Color',[0.15 0.25 0.35],'BackgroundColor',[0.91 0.94 0.98],'Margin',4);
     state.hLeft = text(ax,0,0,7.05,'T_air: 25.0 C | T_kernel: 25.0 C', ...
-        'HorizontalAlignment','center','FontSize',9,'FontWeight','bold');
+        'HorizontalAlignment','center','FontSize',9,'FontWeight','bold', ...
+        'BackgroundColor',[0.96 0.96 0.98],'Margin',1);
     state.hRight = text(ax,0,0,6.72,'P: 101.3 kPa | Popped: 0%', ...
-        'HorizontalAlignment','center','FontSize',9,'FontWeight','bold');
+        'HorizontalAlignment','center','FontSize',9,'FontWeight','bold', ...
+        'BackgroundColor',[0.96 0.96 0.98],'Margin',1);
     camlight(ax,'headlight');
     camlight(ax,-45,35);
     lighting(ax,'gouraud');
@@ -269,4 +274,61 @@ function h = disk(ax,r,z,color)
     theta = linspace(0,2*pi,100);
     h = patch(ax,r*cos(theta),r*sin(theta),z+0*theta,color, ...
         'EdgeColor','none','FaceLighting','gouraud');
+end
+
+
+function drawRoom(ax, theme)
+% Decorative scenery only; no effect on the thermodynamic model.
+    walls = [0.94 0.95 0.97; 0.23 0.19 0.36; 0.23 0.37 0.42; 0.32 0.22 0.43; 0.24 0.40 0.57];
+    bars = [0.3 0.4 0.5; 0.49 0.30 0.70; 0.18 0.52 0.57; 0.85 0.37 0.15; 0.20 0.52 0.73];
+    names = {'Free Play','Dorm Movie Night','Late-Night Study Snack','Big Batch for Game Night','Chilly Balcony Party'};
+    k = max(1,min(5,round(theme)+1));
+    ax.Color = walls(k,:);
+    % Back wall is behind the machine (positive Y).
+    wallRect(ax,-4.5,4.5,-0.5,8.5,4.4,walls(k,:));
+    % Wooden tabletop and front apron.
+    patch(ax,[-4.5 4.5 4.5 -4.5],[-4.5 -4.5 4.5 4.5],[-.02 -.02 -.02 -.02],[.76 .49 .27],'EdgeColor','none','FaceLighting','none');
+    wallRect(ax,-4.5,4.5,-.65,-.02,-4.5,[.48 .27 .13]);
+    for x=-4:1:4
+        plot3(ax,[x x],[-4.5 4.5],[0 0],'Color',[.60 .37 .19],'LineWidth',.7);
+    end
+    switch theme
+        case 1
+            wallRect(ax,-4.2,-1.6,2.6,5.6,4.3,[.12 .12 .22]);
+            text(ax,-2.9,4.2,4.1,'MOVIE','Color',[1 .85 .55],'FontWeight','bold','HorizontalAlignment','center');
+            wallRect(ax,1.3,4.2,3.0,5.9,4.3,[.66 .65 .85]);
+            text(ax,2.75,4.2,4.4,'3  2  1','Color',[.25 .22 .45],'FontSize',14,'HorizontalAlignment','center');
+            x=linspace(-4.2,4.2,13); z=7.8-.55*sin(linspace(0,pi,13));
+            plot3(ax,x,4.2+0*x,z,'Color',[.12 .10 .16]);
+            scatter3(ax,x,4.1+0*x,z,35,[1 .83 .35],'filled');
+        case 2
+            for j=1:5
+                wallRect(ax,-4.2,-2.0,1.0+.34*j,1.28+.34*j,4.2,[.25+.10*j .65-.06*j .45]);
+            end
+            plot3(ax,[3.8 3.8 2.8],[4.1 4.1 4.1],[.3 4.8 5.6],'Color',[.85 .76 .49],'LineWidth',5);
+            wallRect(ax,2.1,3.4,4.8,5.6,4.0,[1 .83 .39]);
+        case 3
+            wallRect(ax,-4.2,-1.5,3.0,5.8,4.3,[.12 .14 .23]);
+            text(ax,-2.85,4.2,4.4,'GAME ON','Color',[.35 1 .82],'FontWeight','bold','HorizontalAlignment','center');
+            for j=1:24
+                x=-4.2+mod(j*1.73,8.4); z=2+mod(j*1.37,5.5);
+                colors=[1 .55 .3; .35 .85 .95; .9 .5 .9];
+                scatter3(ax,x,4.1,z,18,colors(mod(j,3)+1,:),'filled');
+            end
+        case 4
+            for j=1:7
+                x=-4.4+(j-1)*1.3;
+                wallRect(ax,x,x+.8,.1,1.5+mod(j*1.3,2),4.3,[.13 .23 .37]);
+            end
+            for j=1:35
+                x=-4.3+mod(j*1.73,8.6); z=2+mod(j*1.37,5.8);
+                scatter3(ax,x,4.1,z,12,[.91 .97 1],'filled');
+            end
+            plot3(ax,[-4.5 4.5],[3.9 3.9],[2.1 2.1],'Color',[.65 .77 .86],'LineWidth',4);
+    end
+    text(ax,0,0,8.15,names{k},'HorizontalAlignment','center','FontWeight','bold','FontSize',12,'Color','w','BackgroundColor',bars(k,:),'Margin',5);
+end
+
+function wallRect(ax,x1,x2,z1,z2,y,col)
+    patch(ax,[x1 x2 x2 x1],y*ones(1,4),[z1 z1 z2 z2],col,'EdgeColor','none','FaceLighting','none');
 end
