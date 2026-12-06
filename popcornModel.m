@@ -1,7 +1,7 @@
 function res = popcornModel(params)
 % POPCORNMODEL Simulate the virtual closed-chamber popcorn maker.
 % Temperatures are in Celsius except in ideal-gas calculations.
-% T_air represents the combined air, oil and plate thermal node.
+% T_air represents the combined air,and plate thermal node.
 
     %% 1. Load settings
     p = defaultParameters();
@@ -18,7 +18,7 @@ function res = popcornModel(params)
     % Convert initial pressure from kPa to Pa before using PV = mRT.
     m_air = (p.P_init * 1000 * p.V_chamber) / (p.R_air * T0_K);
     % Thermal capacitance is the energy needed for a one-degree rise [J/K].
-    C_air_plate = m_air * p.cv_air + p.m_oil * p.c_oil + p.m_plate * p.c_plate;
+    C_air_plate = m_air * p.cv_air + p.m_plate * p.c_plate;
     C_kernel = p.m_kernel * p.c_kernel;
     % Assumed scaling of effective heat transfer with batch mass.
     hA_ak = p.hA_ref * (p.m_kernel / 0.10)^(2/3);
@@ -145,13 +145,11 @@ function p = defaultParameters()
     p.dt = 0.25;           % s
     % Physical and effective model parameters (original values retained).
     p.V_chamber = 0.00568; % m^3, approximate gas volume
-    p.R_air = 287.05;      % J/(kg*K)
-    p.cv_air = 718;        % J/(kg*K)
-    p.m_oil = 0.025;       % kg
-    p.c_oil = 1970;        % J/(kg*K)
+    p.R_air = 287;      % J/(kg*K)
+    p.cv_air = 717;        % J/(kg*K)
     p.m_plate = 0.22;      % kg
-    p.c_plate = 897;       % J/(kg*K)
-    p.c_kernel = 1650;     % J/(kg*K)
+    p.c_plate = 900;       % J/(kg*K)
+    p.c_kernel = 2000;     % J/(kg*K)
     p.hA_ref = 14.0;       % W/K at 0.10 kg kernels
     p.UA_loss = 1.15;      % W/K
     p.h_pop = 140000;      % J/kg, modeled popping energy
