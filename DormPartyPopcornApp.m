@@ -48,6 +48,10 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         DdLevel     matlab.ui.control.DropDown
         TxtStory    matlab.ui.control.TextArea
         LblInfo     matlab.ui.control.Label
+        SwGFan matlab.ui.control.Switch
+        SldGFan matlab.ui.control.Slider
+        SwFFan matlab.ui.control.Switch
+        SldFFan matlab.ui.control.Slider
         SwGTherm    matlab.ui.control.Switch
         LblGPow     matlab.ui.control.Label
         SldGPow     matlab.ui.control.Slider
@@ -265,9 +269,10 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             % Left: Challenge + Controls
             leftP = uipanel(g, 'Title', 'Challenge & Controls', 'FontWeight', 'bold', ...
                 'BackgroundColor', [0.97 0.98 0.99]);
-            lg = uigridlayout(leftP, [15 2]);
+            lg = uigridlayout(leftP, [18 2]);
+            lg.Scrollable = 'on';
             lg.ColumnWidth = {'1x', '1x'};
-            lg.RowHeight = {22, 28, 86, 30, 26, 28, 20, 42, 20, 42, 20, 42, 34, 34, 34};
+            lg.RowHeight = {22, 28, 86, 30, 26, 28, 20, 42, 20, 42, 20, 42, 34, 34, 34, 28, 20, 42};
             lg.Padding = [10 8 10 8];
             lg.RowSpacing = 4;
 
@@ -336,10 +341,18 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
                 'ButtonPushedFcn', @(~,~) uialert(app.UIFigure, app.Challenges(app.CurIdx).hint, 'Hint', 'Icon', 'info'));
             bHint.Layout.Row = 15; bHint.Layout.Column = 1;
 
-            bCmp = uibutton(lg, 'push', 'Text', 'Compare vs. No Therm', 'FontWeight', 'bold', ...
+            bCmp = uibutton(lg, 'push', 'Text', 'Compare vs. Baseline', 'FontWeight', 'bold', ...
                 'BackgroundColor', [0.42 0.26 0.62], 'FontColor', 'w', ...
                 'ButtonPushedFcn', @(~,~) sendGameToCompare(app));
             bCmp.Layout.Row = 15; bCmp.Layout.Column = 2;
+
+            fanLabel = uilabel(lg, 'Text', 'Air Circulation:', 'FontWeight', 'bold');
+            fanLabel.Layout.Row = 16; fanLabel.Layout.Column = 1;
+            app.SwGFan = uiswitch(lg, 'slider', 'Items', {'OFF','ON'}, 'Value', 'OFF', ...
+                'ValueChangedFcn', @(src,~) set(app.SldGFan,'Enable',pick(strcmp(src.Value,'ON'),'on','off')));
+            app.SwGFan.Layout.Row = 16; app.SwGFan.Layout.Column = 2;
+            [~, app.SldGFan] = addSlider(app, lg, 17, 'Fan Speed: %.0f %%', [0 100], 60);
+            app.SldGFan.Enable = 'off';
 
             % Center: Animation + Scorecard
             midP = uipanel(g, 'Title', 'Popcorn Maker & Score', 'FontWeight', 'bold', 'BackgroundColor', 'w');
@@ -377,9 +390,10 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
             leftP = uipanel(g, 'Title', 'Free-Play Controls', 'FontWeight', 'bold', ...
                 'BackgroundColor', [0.97 0.98 0.99]);
-            lg = uigridlayout(leftP, [15 2]);
+            lg = uigridlayout(leftP, [18 2]);
+            lg.Scrollable = 'on';
             lg.ColumnWidth = {'1x', '1x'};
-            lg.RowHeight = {28, 20, 42, 20, 42, 20, 42, 20, 42, 20, 42, 16, 34, 34, 34};
+            lg.RowHeight = {28, 20, 42, 20, 42, 20, 42, 20, 42, 20, 42, 16, 34, 34, 34, 28, 20, 42};
             lg.Padding = [10 8 10 8];
             lg.RowSpacing = 4;
 
@@ -425,6 +439,14 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
                 'ButtonPushedFcn', @(~,~) saveToCompare(app, 'B'));
             bSaveB.Layout.Row = 15; bSaveB.Layout.Column = 2;
 
+            fanLabel = uilabel(lg, 'Text', 'Air Circulation:', 'FontWeight', 'bold');
+            fanLabel.Layout.Row = 16; fanLabel.Layout.Column = 1;
+            app.SwFFan = uiswitch(lg, 'slider', 'Items', {'OFF','ON'}, 'Value', 'OFF', ...
+                'ValueChangedFcn', @(src,~) set(app.SldFFan,'Enable',pick(strcmp(src.Value,'ON'),'on','off')));
+            app.SwFFan.Layout.Row = 16; app.SwFFan.Layout.Column = 2;
+            [~, app.SldFFan] = addSlider(app, lg, 17, 'Fan Speed: %.0f %%', [0 100], 60);
+            app.SldFFan.Enable = 'off';
+
             midP = uipanel(g, 'Title', 'Popcorn Maker Animation', 'FontWeight', 'bold', 'BackgroundColor', 'w');
             mg = uigridlayout(midP, [3 1]);
             mg.RowHeight = {'1.4x', 46, 150};
@@ -458,8 +480,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
 
             p1 = uipanel(g, 'Title', 'Case A vs. Case B Summary', 'FontWeight', 'bold', 'BackgroundColor', 'w');
             p1.Layout.Row = 1; p1.Layout.Column = 1;
-            cg = uigridlayout(p1, [4 1]);
-            cg.RowHeight = {34, 22, 22, '1x'};
+            cg = uigridlayout(p1, [5 1]);
+            cg.RowHeight = {34, 30, 22, 22, '1x'};
             cg.Padding = [8 6 8 6];
             cg.RowSpacing = 4;
 
@@ -467,6 +489,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
                 'FontWeight', 'bold', 'BackgroundColor', [0.14 0.54 0.34], 'FontColor', 'w', ...
                 'ButtonPushedFcn', @(~,~) loadDefaultComparison(app));
 
+            uibutton(cg, 'Text', 'Compare all four configurations (Free Play settings)', ...
+                'ButtonPushedFcn', @(~,~) compareFour(app));
             app.LblCaseA = uilabel(cg, 'Text', 'Case A (Red):', 'FontWeight', 'bold', 'FontColor', [0.80 0.14 0.14]);
             app.LblCaseB = uilabel(cg, 'Text', 'Case B (Green):', 'FontWeight', 'bold', 'FontColor', [0.08 0.52 0.26]);
 
@@ -523,6 +547,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             app.LblGSet.Text  = sprintf('Thermostat Setpoint: %.0f C', ch.start.T_set);
             app.SldGHold.Value = ch.start.Q_hold;
             app.LblGHold.Text = sprintf('Hold Power: %.0f W', ch.start.Q_hold);
+            app.SwGFan.Value = 'OFF'; app.SldGFan.Enable = 'off';
             app.SwGTherm.Value = pick(ch.start.thermostatOn, 'ON', 'OFF');
             updateGameThermState(app);
 
@@ -573,6 +598,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             p.thermostatOn = strcmp(app.SwGTherm.Value, 'ON');
             p.T_set        = app.SldGSet.Value;
             p.Q_hold       = app.SldGHold.Value;
+            p.fanOn = strcmp(app.SwGFan.Value, 'ON');
+            p.fanSpeed = app.SldGFan.Value;
         end
 
         function runGameSim(app, instant)
@@ -676,10 +703,12 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             pNow = getGameParams(app);
             pOff = pNow;
             pOff.thermostatOn = false;
+            pOff.fanOn = false;
             app.CaseA     = popcornModel(pOff);
-            app.CaseAName = 'Without Thermostat (Stock)';
+            app.CaseAName = 'Heater only';
             app.CaseB     = popcornModel(pNow);
             app.CaseBName = pick(pNow.thermostatOn, sprintf('With Thermostat (%.0f C)', pNow.T_set), 'Your Run (Thermostat OFF)');
+            app.CaseBName = sprintf('%s | Fan %.0f%%', app.CaseBName, double(pNow.fanOn)*pNow.fanSpeed);
             refreshCompare(app);
             app.TabGroup.SelectedTab = app.TabCompare;
         end
@@ -687,6 +716,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
         % --- Free-Play callbacks ---
         function resetFreePlay(app)
             stopTimer(app, 'free');
+            app.SwFFan.Value = 'OFF'; app.SldFFan.Enable = 'off';
             app.SwFTherm.Value = 'ON';
             app.SldFPow.Value  = 850;
             app.LblFPow.Text  = 'Heater Power: 850 W';
@@ -715,6 +745,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             p.m_kernel     = app.SldFMass.Value;
             p.T_set        = app.SldFSet.Value;
             p.Q_hold       = app.SldFHold.Value;
+            p.fanOn = strcmp(app.SwFFan.Value, 'ON');
+            p.fanSpeed = app.SldFFan.Value;
             p.T_amb        = app.SldFAmb.Value;
             p.T_init       = app.SldFAmb.Value;
         end
@@ -809,6 +841,7 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             label = pick(p.thermostatOn, ...
                 sprintf('Therm ON (%.0fW/%.0fW, %.0fC, %.2fkg)', p.Q_heater, p.Q_hold, p.T_set, p.m_kernel), ...
                 sprintf('Therm OFF (%.0fW, %.2fkg)', p.Q_heater, p.m_kernel));
+            label = sprintf('%s | Fan %.0f%%', label, double(p.fanOn)*p.fanSpeed);
             if strcmp(whichCase, 'A')
                 app.CaseA = app.FreeRes;
                 app.CaseAName = label;
@@ -827,6 +860,23 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             app.CaseB     = popcornModel(struct('thermostatOn', true));
             app.CaseBName = 'With Thermostat (188 C Setpoint / 200 W Hold)';
             refreshCompare(app);
+        end
+
+        function compareFour(app)
+            p = getFreeParams(app);
+            names = {'Heater only'; 'Thermostat'; 'Fan only'; 'Thermostat + fan'};
+            vals = zeros(4,7);
+            for j = 1:4
+                p.thermostatOn = mod(j-1,2)==1;
+                p.fanOn = j>=3;
+                r = popcornModel(p);
+                vals(j,:) = [r.final_popped r.final_burnt r.time_to_95 r.total_energy_kJ r.E_fan(end)/1000 r.efficiency_pct r.peak_P];
+            end
+            fig = uifigure('Name','Four-way comparison','Position',[100 100 950 300]);
+            grid = uigridlayout(fig,[2 1]); grid.RowHeight = {30,'1x'};
+            uilabel(grid,'Text',sprintf('Same Free Play settings for all cases | Fan speed %.0f%% when enabled',p.fanSpeed));
+            uitable(grid,'Data',[names num2cell(vals)],'ColumnName', ...
+                {'Configuration','Popped %','Burnt %','Time to 95% (s)','Total kJ','Fan kJ','Efficiency %','Peak kPa'},'RowName',{});
         end
 
         function refreshCompare(app)
@@ -867,6 +917,8 @@ classdef DormPartyPopcornApp < matlab.apps.AppBase
             f.burnt_pct = r.burnt_pct(k);
             f.mode = r.mode(k);
             f.T_set = r.params.T_set;
+            f.fanSpeed = double(r.params.fanOn)*r.params.fanSpeed;
+            f.fanPower = r.W_fan(k);
         end
 
         function stopTimer(app, whichOne)
