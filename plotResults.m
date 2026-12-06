@@ -1,6 +1,11 @@
 function plotResults(plotType, varargin)
 % plotResults - Draw the requested graph on existing MATLAB UI axes.
 % varargin holds the additional inputs, which depend on the plot type.
+% Usage:
+%   plotResults('temp', ax, res, k)
+%   plotResults('pop', ax, res, k)
+%   plotResults('energy', ax, res, k)
+%   plotResults('compare', axT, axP, axQ, a, b)
 % res is a simulation result; k is the current animation frame.
 
     switch lower(plotType)
@@ -26,13 +31,13 @@ function plotTemperature(ax, res, k)
     tMax = res.t(end);
     yTop = max(250, ceil(max(res.T_air(1:k)) / 20) * 20 + 20);
 
-    % Shaded popping and burning temperature regions.
+    % Draw the shaded popping and burning temperature regions.
     patch(ax, [0 tMax tMax 0], [180 180 200 200], [0.82 0.96 0.85], ...
         'EdgeColor', 'none', 'FaceAlpha', 0.55, 'DisplayName', 'Popping Zone (180-200 C)');
     patch(ax, [0 tMax tMax 0], [210 210 yTop yTop], [0.98 0.82 0.82], ...
         'EdgeColor', 'none', 'FaceAlpha', 0.55, 'DisplayName', 'Burn Zone (>210 C)');
 
-    % Thermostat target shown only when the controller is enabled.
+    % Show the thermostat target only when the controller is enabled.
     if res.params.thermostatOn
         yline(ax, res.params.T_set, '--', 'Color', [0.12 0.56 0.28], ...
             'LineWidth', 1.3, 'DisplayName', sprintf('Setpoint (%.0f C)', res.params.T_set));
@@ -95,7 +100,7 @@ function plotEnergy(ax, res, k)
     % Collect cumulative energies at frame k and convert J to kJ.
     vals = [res.E_in(k), res.dU_air_plate(k), res.dU_kernel(k), ...
         res.E_pop(k), res.E_loss(k)] / 1000;
-    labels = {'Q_{in}', '\DeltaU_{air}', '\DeltaU_{kern}', 'Q_{pop}', 'Q_{loss}'};
+    labels = {'Total input', '\DeltaU_{air}', '\DeltaU_{kern}', 'Q_{pop}', 'Q_{loss}'};
     cats = categorical(labels);
     cats = reordercats(cats, labels);
 
@@ -171,11 +176,11 @@ function plotComparePowerPressure(axQ, a, b, tMax)
     yyaxis(axQ, 'left');
     cla(axQ);
     % Stair-step plots show changes in commanded heater power.
-    stairs(axQ, a.t, a.Q_in, '-', 'Color', [0.85 0.16 0.16], 'LineWidth', 1.8, 'DisplayName', 'Case A Power [W]');
+    stairs(axQ, a.t, a.P_total, '-', 'Color', [0.85 0.16 0.16], 'LineWidth', 1.8, 'DisplayName', 'Case A Power [W]');
     hold(axQ, 'on');
-    stairs(axQ, b.t, b.Q_in, '-', 'Color', [0.10 0.58 0.30], 'LineWidth', 2.0, 'DisplayName', 'Case B Power [W]');
+    stairs(axQ, b.t, b.P_total, '-', 'Color', [0.10 0.58 0.30], 'LineWidth', 2.0, 'DisplayName', 'Case B Power [W]');
     ylabel(axQ, 'Heater Power [W]');
-    ylim(axQ, [0 max([a.Q_in; b.Q_in]) * 1.15]);
+    ylim(axQ, [0 max([a.P_total; b.P_total]) * 1.15]);
     hold(axQ, 'off');
 
     % Plot both pressure histories on the right y-axis.
