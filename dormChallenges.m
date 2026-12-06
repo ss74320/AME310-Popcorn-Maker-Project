@@ -76,6 +76,7 @@ function out = gradeChallenge(res, ch)
     % Copy the player's settings and disable only the thermostat.
     pBase = res.params;
     pBase.thermostatOn = false;
+    pBase.fanOn = false;
     resBase = popcornModel(pBase);
     savedPct = 100 * (resBase.total_energy_kJ - res.total_energy_kJ) / max(resBase.total_energy_kJ, 1);
 
