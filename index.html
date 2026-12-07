@@ -986,7 +986,7 @@ const CHALLENGES = [
 
 function gradeChallenge(res, ch) {
   const tgt = ch.targets;
-  const base = popcornModel(Object.assign({}, res.params, { thermostatOn: false }));
+  const base = popcornModel(Object.assign({}, res.params, { thermostatOn: false, fanOn: false }));
   const savedPct = 100 * (base.total_energy_kJ - res.total_energy_kJ) / Math.max(base.total_energy_kJ, 1);
 
   const okPop = res.final_popped >= tgt.minPop;
@@ -1021,28 +1021,44 @@ function gradeChallenge(res, ch) {
 }
 
 // =========================================================================
-// 3. 3D-STYLED POPCORN MAKER CANVAS ANIMATION
+// 3. EXACT 3D POPCORN MAKER RENDERER (1-to-1 Port of MATLAB drawPopper.m)
+//    Orthographic view(0, 12), xlim [-4.5,4.5], ylim [-4.5,4.5], zlim [-0.8,8.5]
 // =========================================================================
 function createKernelSet(n = 60) {
   let seed = 42;
   const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const ks = [];
   for (let i = 0; i < n; i++) {
-    const bx = 0.28 + 0.44 * rand();
-    const by = 0.655 + 0.048 * rand();
-    const dx = Math.abs(bx - 0.50);
-    const domeTop = 0.66 - 0.30 * Math.sqrt(Math.max(0.08, 1 - Math.pow(dx / 0.26, 2)));
-    const popY = Math.max(domeTop + 0.04, 0.46 + 0.17 * rand());
-    ks.push({ bx, by, popY, phase: 2 * Math.PI * rand(), rScale: 0.8 + 0.4 * rand() });
+    ks.push({
+      radius: 2.48 * Math.sqrt(rand()),
+      angle: 2 * Math.PI * rand(),
+      phase: 2 * Math.PI * rand()
+    });
   }
   const perm = () => {
     const a = Array.from({ length: n }, (_, i) => i);
     for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   };
-  return { ks, popOrder: perm(), burnOrder: perm() };
+  return {
+    ks,
+    popOrder: perm(),
+    burnOrder: perm(),
+    lobes: [[-0.13, 0, 0.04], [0.11, 0.08, 0.10], [0, -0.09, 0.19]]
+  };
 }
 const KERNELS = createKernelSet(60);
+
+// Track pop start times per canvas so kernels jump when they pop just like MATLAB
+const popAnimState = new WeakMap();
+function getPopTracker(canvas) {
+  let st = popAnimState.get(canvas);
+  if (!st) {
+    st = { wasPop: new Array(60).fill(false), popTime: new Array(60).fill(0), lastT: -1 };
+    popAnimState.set(canvas, st);
+  }
+  return st;
+}
 
 function setupHiDPI(canvas) {
   const dpr = window.devicePixelRatio || 1;
@@ -1058,287 +1074,495 @@ function setupHiDPI(canvas) {
   return { ctx, w, h };
 }
 
+function drawShadedEllipsoid(ctx, sx, sy, rx, ry, rgb, alpha = 1) {
+  const r = Math.max(rx, ry, 1);
+  const cLight = `rgba(${Math.min(255, Math.round(rgb[0] * 255 + 95))},${Math.min(255, Math.round(rgb[1] * 255 + 95))},${Math.min(255, Math.round(rgb[2] * 255 + 95))},${alpha})`;
+  const cMid   = `rgba(${Math.round(rgb[0] * 255)},${Math.round(rgb[1] * 255)},${Math.round(rgb[2] * 255)},${alpha})`;
+  const cDark  = `rgba(${Math.max(0, Math.round(rgb[0] * 255 - 80))},${Math.max(0, Math.round(rgb[1] * 255 - 80))},${Math.max(0, Math.round(rgb[2] * 255 - 80))},${alpha})`;
+  const g = ctx.createRadialGradient(sx - rx * 0.32, sy - ry * 0.38, r * 0.08, sx, sy, r * 1.05);
+  g.addColorStop(0, cLight);
+  g.addColorStop(0.55, cMid);
+  g.addColorStop(1, cDark);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, Math.max(0.8, rx), Math.max(0.8, ry), 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function rgbStr(c, a = 1) {
+  return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
+}
+
 function drawPopperScene(canvas, frame, theme = "movie", title = "Dorm Movie Night") {
   const { ctx, w, h } = setupHiDPI(canvas);
-  ctx.clearRect(0, 0, w, h);
 
-  // Room backdrop by theme
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, h * 0.78);
-  if (theme === "movie") { bgGrad.addColorStop(0, "#383566"); bgGrad.addColorStop(1, "#4f4a82"); }
-  else if (theme === "study") { bgGrad.addColorStop(0, "#24344c"); bgGrad.addColorStop(1, "#3b5272"); }
-  else if (theme === "gamenight") { bgGrad.addColorStop(0, "#4c2c58"); bgGrad.addColorStop(1, "#6f3c68"); }
-  else if (theme === "balcony") { bgGrad.addColorStop(0, "#152845"); bgGrad.addColorStop(1, "#2b4d78"); }
-  else { bgGrad.addColorStop(0, "#dce6f2"); bgGrad.addColorStop(1, "#edf2f8"); }
-  ctx.fillStyle = bgGrad;
+  // Map string theme to MATLAB theme index (0..4)
+  const themeMap = { free: 0, movie: 1, study: 2, gamenight: 3, balcony: 4 };
+  const tIdx = (theme in themeMap) ? themeMap[theme] : 1;
+
+  // Exact MATLAB view(0, 12) orthographic projection
+  const el = 12 * Math.PI / 180;
+  const cosE = Math.cos(el), sinE = Math.sin(el);
+  const scale = Math.min(w / 9.2, h / 9.8);
+  const ox = w * 0.5;
+  const oy = h * 0.875; // z=0 sits neatly near lower 12.5%
+  const proj = (x, y, z) => [ox + x * scale, oy - (z * cosE - y * sinE) * scale];
+  const depthOf = (y, z) => y * cosE + z * sinE; // larger = further back
+
+  // Exact MATLAB wall colors, title bar colors, and titles (drawRoom lines 312-314)
+  const walls = [[0.94,0.95,0.97], [0.23,0.19,0.36], [0.23,0.37,0.42], [0.32,0.22,0.43], [0.24,0.40,0.57]];
+  const bars  = [[0.30,0.40,0.50], [0.49,0.30,0.70], [0.18,0.52,0.57], [0.85,0.37,0.15], [0.20,0.52,0.73]];
+  const names = ["Free Play", "Dorm Movie Night", "Late-Night Study Snack", "Big Batch for Game Night", "Chilly Balcony Party"];
+
+  ctx.fillStyle = rgbStr(walls[tIdx]);
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle scene details (fairy lights / TV / stars)
-  if (theme === "movie" || theme === "gamenight") {
-    ctx.strokeStyle = "rgba(255,240,180,0.5)";
-    ctx.lineWidth = 1.2;
+  // Helper to draw a flat vertical rectangle at depth y
+  const wallRect = (x1, x2, z1, z2, y, col) => {
+    const p1 = proj(x1, y, z1), p2 = proj(x2, y, z1), p3 = proj(x2, y, z2), p4 = proj(x1, y, z2);
+    ctx.fillStyle = rgbStr(col);
     ctx.beginPath();
-    ctx.moveTo(0, 26); ctx.quadraticCurveTo(w * 0.25, 44, w * 0.5, 22);
-    ctx.quadraticCurveTo(w * 0.75, 44, w, 26); ctx.stroke();
-    for (let i = 1; i <= 11; i++) {
-      const lx = (w / 12) * i;
-      const ly = 28 + Math.sin(i * 1.1) * 8;
-      ctx.fillStyle = i % 2 === 0 ? "#ffe382" : "#ffbb55";
-      ctx.beginPath(); ctx.arc(lx, ly, 3.2, 0, Math.PI * 2); ctx.fill();
-    }
-    if (theme === "movie") {
-      // Dorm TV in background
-      ctx.fillStyle = "#5f6778";
-      ctx.fillRect(w * 0.08, h * 0.31, w * 0.25, h * 0.19);
-      ctx.fillStyle = "#7a8294";
-      ctx.fillRect(w * 0.095, h * 0.325, w * 0.22, h * 0.155);
-      ctx.fillStyle = "#d12229";
-      ctx.font = "bold 20px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("N", w * 0.205, h * 0.43);
-      ctx.fillStyle = "#d9c298";
-      ctx.fillRect(w * 0.05, h * 0.515, w * 0.31, 6);
-    }
-  } else if (theme === "balcony") {
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
-    for (let i = 0; i < 24; i++) {
-      const sx = ((i * 73) % 95) * w / 100 + 8;
-      const sy = ((i * 41) % 45) * h / 100 + 8;
-      ctx.beginPath(); ctx.arc(sx, sy, 1.3, 0, Math.PI * 2); ctx.fill();
+    ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]);
+    ctx.lineTo(p3[0], p3[1]); ctx.lineTo(p4[0], p4[1]);
+    ctx.closePath(); ctx.fill();
+  };
+
+  // Back wall
+  wallRect(-4.5, 4.5, -0.5, 8.5, 4.4, walls[tIdx]);
+
+  // Wooden tabletop (z = -0.02), front apron, and vertical wood plank lines (x = -4..4)
+  {
+    const a = proj(-4.5, -4.5, -0.02), b = proj(4.5, -4.5, -0.02);
+    const c = proj(4.5, 4.5, -0.02),   d = proj(-4.5, 4.5, -0.02);
+    ctx.fillStyle = rgbStr([0.76, 0.49, 0.27]);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
+    wallRect(-4.5, 4.5, -0.65, -0.02, -4.5, [0.48, 0.27, 0.13]);
+    ctx.strokeStyle = rgbStr([0.60, 0.37, 0.19]); ctx.lineWidth = 0.9;
+    for (let x = -4; x <= 4; x++) {
+      const p1 = proj(x, -4.5, 0), p2 = proj(x, 4.5, 0);
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
     }
   }
 
-  // Wooden table surface
-  const tblGrad = ctx.createLinearGradient(0, h * 0.77, 0, h);
-  tblGrad.addColorStop(0, "#b88a56"); tblGrad.addColorStop(1, "#8d6338");
-  ctx.fillStyle = tblGrad;
-  ctx.fillRect(0, h * 0.77, w, h * 0.23);
+  // Exact MATLAB room decorations (drawRoom switch theme)
+  if (tIdx === 1) {
+    // Wall-mounted TV with dark screen, red N, stand, wooden shelf & 13 fairy lights
+    wallRect(-4.2, -1.2, 3.3, 5.15, 4.3, [0.10, 0.10, 0.14]);
+    wallRect(-4.10, -1.30, 3.40, 5.05, 4.25, [0.035, 0.035, 0.055]);
+    const pN = proj(-2.7, 4.18, 4.22);
+    ctx.fillStyle = rgbStr([0.90, 0.03, 0.06]);
+    ctx.font = `bold ${Math.round(scale * 0.72)}px sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("N", pN[0], pN[1]);
+    wallRect(-2.85, -2.55, 3.05, 3.30, 4.24, [0.12, 0.12, 0.15]);
+    wallRect(-3.35, -2.05, 2.96, 3.06, 4.22, [0.12, 0.12, 0.15]);
+    wallRect(-4.3, -1.1, 2.76, 2.94, 4.18, [0.76, 0.49, 0.27]);
+    ctx.strokeStyle = rgbStr([0.12, 0.10, 0.16]); ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 13; i++) {
+      const x = -4.2 + (8.4 * i) / 12;
+      const z = 7.8 - 0.55 * Math.sin((Math.PI * i) / 12);
+      const pt = proj(x, 4.2, z);
+      if (i === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]);
+    }
+    ctx.stroke();
+    for (let i = 0; i < 13; i++) {
+      const x = -4.2 + (8.4 * i) / 12;
+      const z = 7.8 - 0.55 * Math.sin((Math.PI * i) / 12);
+      const pt = proj(x, 4.1, z);
+      ctx.fillStyle = rgbStr([1, 0.83, 0.35]);
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 3.3, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (tIdx === 2) {
+    // 5 stacked colorful textbooks + golden desk lamp
+    for (let j = 1; j <= 5; j++) {
+      wallRect(-4.2, -2.0, 1.0 + 0.34 * j, 1.28 + 0.34 * j, 4.2, [0.25 + 0.10 * j, 0.65 - 0.06 * j, 0.45]);
+    }
+    const l1 = proj(3.8, 4.1, 0.3), l2 = proj(3.8, 4.1, 4.8), l3 = proj(2.8, 4.1, 5.6);
+    ctx.strokeStyle = rgbStr([0.85, 0.76, 0.49]); ctx.lineWidth = 4.5; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(l1[0], l1[1]); ctx.lineTo(l2[0], l2[1]); ctx.lineTo(l3[0], l3[1]); ctx.stroke();
+    wallRect(2.1, 3.4, 4.8, 5.6, 4.0, [1, 0.83, 0.39]);
+  } else if (tIdx === 3) {
+    // Dark GAME ON screen + 24 colorful confetti dots
+    wallRect(-4.2, -1.5, 3.0, 5.8, 4.3, [0.12, 0.14, 0.23]);
+    const pG = proj(-2.85, 4.2, 4.4);
+    ctx.fillStyle = rgbStr([0.35, 1, 0.82]);
+    ctx.font = `bold ${Math.round(scale * 0.38)}px sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("GAME ON", pG[0], pG[1]);
+    const confCols = [[1, 0.55, 0.3], [0.35, 0.85, 0.95], [0.9, 0.5, 0.9]];
+    for (let j = 1; j <= 24; j++) {
+      const x = -4.2 + ((j * 1.73) % 8.4);
+      const z = 2 + ((j * 1.37) % 5.5);
+      const pt = proj(x, 4.1, z);
+      ctx.fillStyle = rgbStr(confCols[j % 3]);
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (tIdx === 4) {
+    // 7 dark-blue city buildings, 35 snow/star dots, horizontal balcony rail
+    for (let j = 1; j <= 7; j++) {
+      const x = -4.4 + (j - 1) * 1.3;
+      wallRect(x, x + 0.8, 0.1, 1.5 + ((j * 1.3) % 2), 4.3, [0.13, 0.23, 0.37]);
+    }
+    ctx.fillStyle = rgbStr([0.91, 0.97, 1]);
+    for (let j = 1; j <= 35; j++) {
+      const x = -4.3 + ((j * 1.73) % 8.6);
+      const z = 2 + ((j * 1.37) % 5.8);
+      const pt = proj(x, 4.1, z);
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    const r1 = proj(-4.5, 3.9, 2.1), r2 = proj(4.5, 3.9, 2.1);
+    ctx.strokeStyle = rgbStr([0.65, 0.77, 0.86]); ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(r1[0], r1[1]); ctx.lineTo(r2[0], r2[1]); ctx.stroke();
+  }
 
-  // Table shadow under popper
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.beginPath();
-  ctx.ellipse(w * 0.5, h * 0.875, w * 0.32, h * 0.04, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const Ta = frame.T_air, Tk = frame.T_kernel, P = frame.P_kPa;
+  // Extract frame values
+  const t = frame.t, Ta = frame.T_air, Tk = frame.T_kernel;
   const Qin = frame.Q_in, pop = frame.popped_pct, burn = frame.burnt_pct;
-  const tNow = frame.t, fanOn = frame.fanOn, fanSpeed = frame.fanSpeed;
+  const S = frame.fanOn ? (frame.fanSpeed / 100) : 0;
+  const hot = Math.min(Math.max((Ta - 25) / 185, 0), 1);
+  const glow = Math.min(Math.max(Qin / 1000, 0), 1);
 
-  // Dome geometry
-  const cx = w * 0.5, baseY = h * 0.695;
-  const rx = w * 0.285, ry = h * 0.36;
+  // Helper: draw a 3D horizontal disk at z
+  const drawDisk = (r, z, col, alpha = 1) => {
+    const c = proj(0, 0, z);
+    ctx.fillStyle = rgbStr(col, alpha);
+    ctx.beginPath();
+    ctx.ellipse(c[0], c[1], r * scale, r * sinE * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
 
-  // Air tint inside dome
-  const fT = Math.min(Math.max((Ta - 25) / 185, 0), 1);
-  let airRGB = [180, 218, 250];
-  if (Ta < 180) {
-    airRGB = [
-      Math.round(180 * (1 - fT) + 255 * fT),
-      Math.round(218 * (1 - fT) + 188 * fT),
-      Math.round(250 * (1 - fT) + 100 * fT)
-    ];
-  } else if (Ta <= 210) {
-    const f2 = (Ta - 180) / 30;
-    airRGB = [255, Math.round(188 * (1 - f2) + 125 * f2), Math.round(100 * (1 - f2) + 65 * f2)];
-  } else {
-    airRGB = [225, 62, 50];
+  // Shadow disk on table (r=3.65, z=0.01)
+  drawDisk(3.65, 0.01, [0.43, 0.30, 0.22]);
+
+  // 3D Black Side Handles (x = ±3.35, z = 1.18)
+  for (const side of [-1, 1]) {
+    const hc = proj(side * 3.35, 0, 1.18);
+    drawShadedEllipsoid(ctx, hc[0], hc[1], 0.72 * scale, 0.23 * scale, [0.16, 0.17, 0.19]);
   }
 
-  // Draw glass dome fill
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY, rx, ry, 0, Math.PI, 0, false);
-  ctx.closePath();
-  const domeGrad = ctx.createRadialGradient(cx - rx * 0.25, baseY - ry * 0.55, 10, cx, baseY - ry * 0.2, rx * 1.1);
-  domeGrad.addColorStop(0, `rgba(${airRGB[0]},${airRGB[1]},${airRGB[2]},${0.28 + 0.25 * fT})`);
-  domeGrad.addColorStop(1, `rgba(${airRGB[0]},${airRGB[1]},${airRGB[2]},${0.45 + 0.30 * fT})`);
-  ctx.fillStyle = domeGrad;
-  ctx.fill();
-  ctx.clip();
+  // 3D Rounded Red Dash Kettle Base (cylinder([2.85 3.12 3.25 3.25 3.10]), z = 0.15..1.70)
+  {
+    const profR = [2.85, 3.12, 3.25, 3.25, 3.10];
+    const profZ = [0.15, 0.5375, 0.925, 1.3125, 1.70];
+    const cTop = proj(0, 0, 1.70), cBot = proj(0, 0, 0.15);
+    const bodyGrad = ctx.createLinearGradient(ox - 3.25 * scale, 0, ox + 3.25 * scale, 0);
+    bodyGrad.addColorStop(0.00, "#4e0407");
+    bodyGrad.addColorStop(0.22, "#c20f19");
+    bodyGrad.addColorStop(0.42, "#ea2a34");
+    bodyGrad.addColorStop(0.68, "#b00c15");
+    bodyGrad.addColorStop(1.00, "#470407");
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    // Right edge bottom -> top
+    for (let i = 0; i < profR.length; i++) {
+      const p = proj(profR[i], 0, profZ[i]);
+      if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+    }
+    // Top front lip
+    ctx.ellipse(cTop[0], cTop[1], 3.10 * scale, 3.10 * sinE * scale, 0, 0, Math.PI, true);
+    // Left edge top -> bottom
+    for (let i = profR.length - 1; i >= 0; i--) {
+      const p = proj(-profR[i], 0, profZ[i]);
+      ctx.lineTo(p[0], p[1]);
+    }
+    // Bottom front arc
+    ctx.ellipse(cBot[0], cBot[1], 2.85 * scale, 2.85 * sinE * scale, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fill();
+  }
 
-  // Rising convection / swirling hot-air waves
-  const wAlpha = Math.min(Math.max((Ta - 45) / 145, 0), 0.78);
-  if (wAlpha > 0.04) {
-    ctx.strokeStyle = Ta > 210 ? `rgba(215,35,30,${wAlpha})` : (fanOn ? `rgba(90,195,255,${Math.max(0.45, wAlpha)})` : `rgba(245,125,35,${wAlpha})`);
-    ctx.lineWidth = fanOn ? 2.2 : 1.7;
-    for (let j = -1; j <= 1; j++) {
+  // Dark upper rim disk (r=3.10, z=1.70) + Metallic / Glowing Heating Plate (r=2.88, z=1.76)
+  drawDisk(3.10, 1.70, [0.18, 0.19, 0.21]);
+  const plateCol = [
+    (1 - glow) * 0.45 + glow * 1.00,
+    (1 - glow) * 0.46 + glow * 0.30,
+    (1 - glow) * 0.49 + glow * 0.06
+  ];
+  drawDisk(2.88, 1.76, plateCol);
+
+  // Concentric plate rings (r = 0.6 : 0.55 : 2.8 at z = 1.77)
+  {
+    const cPl = proj(0, 0, 1.77);
+    ctx.strokeStyle = rgbStr([0.32, 0.33, 0.35], 0.85);
+    ctx.lineWidth = 0.8;
+    for (let r = 0.6; r <= 2.801; r += 0.55) {
       ctx.beginPath();
-      const x0 = cx + j * rx * 0.48;
-      for (let s = 0; s <= 16; s++) {
-        const yy = baseY - 12 - (s / 16) * ry * 0.74;
-        const ampW = fanOn ? 14 : 6;
-        const xx = x0 + ampW * Math.sin(s * 0.55 - tNow * (fanOn ? 6.5 : 3.5) + j * 1.6);
-        if (s === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      ctx.ellipse(cPl[0], cPl[1], r * scale, r * sinE * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Back glass dome interior tint (behind kernels)
+  const airCol = [
+    (1 - hot) * 0.83 + hot * 1.00,
+    (1 - hot) * 0.93 + hot * 0.58,
+    (1 - hot) * 1.00 + hot * 0.32
+  ];
+  const domeAlpha = 0.15 + 0.12 * hot;
+  {
+    const cDome = proj(0, 0, 1.78);
+    ctx.fillStyle = rgbStr(airCol, domeAlpha * 0.85);
+    ctx.beginPath();
+    ctx.ellipse(cDome[0], cDome[1], 3.08 * scale, 4.05 * cosE * scale, 0, Math.PI, 0, false);
+    ctx.ellipse(cDome[0], cDome[1], 3.08 * scale, 3.08 * sinE * scale, 0, 0, Math.PI, true);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Stirring bar (rotates at 1.8*t) & metallic center hub sphere (r=0.22, z=1.93)
+  {
+    const ang = 1.8 * t;
+    const s1 = proj(-2.5 * Math.cos(ang), -2.5 * Math.sin(ang), 1.91);
+    const s2 = proj( 2.5 * Math.cos(ang),  2.5 * Math.sin(ang), 1.91);
+    ctx.strokeStyle = rgbStr([0.68, 0.70, 0.73]);
+    ctx.lineWidth = 3.8; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.stroke();
+    const hub = proj(0, 0, 1.93);
+    drawShadedEllipsoid(ctx, hub[0], hub[1], 0.22 * scale, 0.17 * scale, [0.32, 0.33, 0.36]);
+  }
+
+  // Rising heat waves (Ta > 65, lines 242-253)
+  if (Ta > 65) {
+    const wCol = [
+      (1 - hot) * 0.98 + hot * 0.93,
+      (1 - hot) * 0.83 + hot * 0.30,
+      (1 - hot) * 0.62 + hot * 0.10
+    ];
+    ctx.strokeStyle = rgbStr(wCol, 0.85);
+    ctx.lineWidth = 1.4;
+    for (let wi = 1; wi <= 3; wi++) {
+      ctx.beginPath();
+      for (let s = 0; s < 30; s++) {
+        const z = 2.0 + (2.2 * s) / 29;
+        const x = (wi - 2) * 1.3 + 0.13 * Math.sin(4 * z - 5 * t + wi);
+        const pt = proj(x, 0.5, z);
+        if (s === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]);
       }
       ctx.stroke();
     }
   }
 
-  // Glowing heating plate ellipse inside base
-  const glow = Math.min(Math.max(Qin / 1000, 0), 1);
-  ctx.fillStyle = `rgb(${Math.round(125 + 120 * glow)}, ${Math.round(92 + 30 * (1 - glow))}, ${Math.round(55 * (1 - glow))})`;
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY, rx * 0.94, 15, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Exact MATLAB 60 3D Kernels + 3-Lobe Popped Fluff + Pop-Jump Physics (lines 194-240)
+  const tracker = getPopTracker(canvas);
+  if (t < tracker.lastT || t === 0) {
+    tracker.wasPop.fill(false);
+    tracker.popTime.fill(0);
+  }
+  tracker.lastT = t;
 
-  // Kernels (unpopped / popped / burnt)
   const nK = KERNELS.ks.length;
-  const nPop = Math.min(nK, Math.round(nK * pop / 100));
-  const nBurn = Math.min(nK, Math.round(nK * burn / 100));
+  const nPop = Math.min(nK, Math.max(0, Math.round(nK * pop / 100)));
+  const nBurn = Math.min(nK, Math.max(0, Math.round(nK * burn / 100)));
   const isPop = new Array(nK).fill(false);
   const isBurn = new Array(nK).fill(false);
   for (let i = 0; i < nPop; i++) isPop[KERNELS.popOrder[i]] = true;
   for (let i = 0; i < nBurn; i++) isBurn[KERNELS.burnOrder[i]] = true;
 
-  for (let i = 0; i < nK; i++) {
-    const k = KERNELS.ks[i];
-    let kx, ky;
-    if (fanOn && fanSpeed > 0) {
-      const spd = 1.4 + 3.0 * (fanSpeed / 100);
-      const ang = spd * tNow + k.phase;
-      const rad = rx * (0.18 + 0.65 * ((k.phase % 1)));
-      kx = cx + rad * Math.cos(ang);
-      ky = baseY - 22 - (ry * (0.14 + 0.35 * (fanSpeed / 100))) * (0.5 + 0.5 * Math.sin(ang + k.phase));
+  for (let k = 0; k < nK; k++) {
+    if (isPop[k] && !tracker.wasPop[k]) tracker.popTime[k] = t;
+    tracker.wasPop[k] = isPop[k];
+  }
+
+  const shapes = [];
+  for (let k = 0; k < nK; k++) {
+    const kd = KERNELS.ks[k];
+    const a = kd.angle + 0.45 * t;
+    const r = kd.radius;
+    const x = r * Math.cos(a), y = r * Math.sin(a);
+    let z = 1.90 + (0.04 + 0.65 * S) * Math.abs(Math.sin((4 + 4 * S) * t + kd.phase));
+
+    if (isPop[k]) {
+      const age = Math.max(0, t - tracker.popTime[k]);
+      const jump = 0.9 * Math.abs(Math.sin(6 * age)) * Math.exp(-1.8 * age);
+      z = 2.05 + 0.65 * (1 - r / 2.6) * (pop / 100) + jump + 0.65 * S * Math.abs(Math.sin(5 * t + kd.phase));
+      for (let j = 0; j < 3; j++) {
+        const off = KERNELS.lobes[j];
+        const lx = x + off[0], ly = y + off[1], lz = z + off[2];
+        const col = isBurn[k]
+          ? [0.23, 0.12, 0.06]
+          : [1 - j * 0.025, 0.97 - j * 0.035, 0.84 - j * 0.05];
+        shapes.push({ x: lx, y: ly, z: lz, rx: 0.19, ry: 0.17, col, alpha: 1, d: depthOf(ly, lz) });
+      }
     } else {
-      const amp = 2 + 8 * Math.min(Math.max((Tk - 80) / 120, 0), 1);
-      kx = k.bx * w + amp * Math.sin(4.2 * tNow + k.phase);
-      ky = k.by * h - 0.5 * amp * Math.abs(Math.cos(5.0 * tNow + k.phase));
+      const col = isBurn[k] ? [0.25, 0.13, 0.05] : [0.94, 0.63, 0.10];
+      shapes.push({ x, y, z, rx: 0.13, ry: 0.095, col, alpha: 1, d: depthOf(y, z) });
     }
-    if (isPop[i]) {
-      ky = Math.min(ky, k.popY * h - 5 * Math.abs(Math.sin(3.4 * tNow + k.phase)));
-    }
-    kx = Math.min(Math.max(kx, cx - rx * 0.84), cx + rx * 0.84);
-    ky = Math.min(Math.max(ky, baseY - ry * 0.84), baseY + 4);
+  }
 
-    if (isBurn[i]) {
-      ctx.fillStyle = "#3a2515";
-      ctx.strokeStyle = "#1a0f08";
-      ctx.beginPath(); ctx.arc(kx, ky, 6.2 * k.rScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    } else if (isPop[i]) {
-      ctx.fillStyle = "#fff8dc";
-      ctx.strokeStyle = "#d9bc66";
-      ctx.beginPath(); ctx.arc(kx, ky, 6.8 * k.rScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Exact MATLAB 5 translucent 3D smoke spheres (lines 254-267)
+  if (burn > 1) {
+    const sAlpha = Math.min(0.42, 0.05 + 0.004 * burn);
+    for (let j = 1; j <= 5; j++) {
+      const height = 3.3 + ((0.45 * t + 0.35 * j) % 1.65);
+      const rad = 0.23 + 0.06 * j;
+      const sx = 0.45 * Math.sin(t + j), sy = 0.35 * Math.cos(t + j);
+      shapes.push({ x: sx, y: sy, z: height, rx: rad, ry: rad, col: [0.25, 0.25, 0.27], alpha: sAlpha, d: depthOf(sy, height) });
+    }
+  }
+
+  // Depth-sort back-to-front (largest depth first)
+  shapes.sort((p1, p2) => p2.d - p1.d);
+  for (const s of shapes) {
+    const pt = proj(s.x, s.y, s.z);
+    drawShadedEllipsoid(ctx, pt[0], pt[1], s.rx * scale, s.ry * scale, s.col, s.alpha);
+  }
+
+  // 4 Blue Upward Recirculating Airflow Arrows inside dome when S > 0 (lines 178-183)
+  if (S > 0) {
+    ctx.strokeStyle = rgbStr([0.10, 0.65, 0.95]);
+    ctx.fillStyle = rgbStr([0.10, 0.65, 0.95]);
+    ctx.lineWidth = 2.0;
+    for (let j = 1; j <= 4; j++) {
+      const fx = (j - 2.5) * 0.85;
+      const fz = 2.0 + ((t * S + j * 0.3) % 1.3);
+      const fw = 0.3 + 0.8 * S;
+      const p1 = proj(fx, -0.5, fz), p2 = proj(fx, -0.5, fz + fw);
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p2[0], p2[1]);
+      ctx.lineTo(p2[0] - 3.5, p2[1] + 6);
+      ctx.lineTo(p2[0] + 3.5, p2[1] + 6);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // Front Glass Dome Shell + Base Rim + Exact Double White Reflection Curves (lines 60-79)
+  {
+    const cDome = proj(0, 0, 1.78);
+    const domeGrad = ctx.createRadialGradient(
+      cDome[0] - 0.9 * scale, cDome[1] - 2.2 * scale, 0.2 * scale,
+      cDome[0], cDome[1] - 1.2 * scale, 3.6 * scale
+    );
+    domeGrad.addColorStop(0, "rgba(255,255,255,0.28)");
+    domeGrad.addColorStop(0.55, rgbStr(airCol, domeAlpha));
+    domeGrad.addColorStop(1, rgbStr(airCol, domeAlpha * 1.35));
+    ctx.fillStyle = domeGrad;
+    ctx.beginPath();
+    ctx.ellipse(cDome[0], cDome[1], 3.08 * scale, 4.05 * cosE * scale, 0, Math.PI, 0, false);
+    ctx.ellipse(cDome[0], cDome[1], 3.08 * scale, 3.08 * sinE * scale, 0, 0, Math.PI, false);
+    ctx.closePath();
+    ctx.fill();
+
+    // Base dome rim (z = 1.79)
+    const cRim = proj(0, 0, 1.79);
+    ctx.strokeStyle = rgbStr([0.45, 0.58, 0.65]);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(cRim[0], cRim[1], 3.08 * scale, 3.08 * sinE * scale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Exact double crisp white curved reflection lines (angle = -2.25, -2.10, phi = 0.18..1.30)
+    ctx.strokeStyle = rgbStr([0.92, 0.97, 1.0]);
+    ctx.lineWidth = 2.0; ctx.lineCap = "round";
+    for (const ang of [-2.25, -2.10]) {
+      ctx.beginPath();
+      for (let i = 0; i < 40; i++) {
+        const ph = 0.18 + ((1.30 - 0.18) * i) / 39;
+        const rxp = 3.10 * Math.cos(ang) * Math.cos(ph);
+        const ryp = 3.10 * Math.sin(ang) * Math.cos(ph);
+        const rzp = 1.78 + 4.06 * Math.sin(ph);
+        const pt = proj(rxp, ryp, rzp);
+        if (i === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]);
+      }
+      ctx.stroke();
+    }
+  }
+
+  // Exact 3D Top Black Lid Cap (cylinder([0.78 0.82 0.72]), z = 5.76..6.08)
+  {
+    const pCap = proj(0, 0, 5.92);
+    drawShadedEllipsoid(ctx, pCap[0], pCap[1], 0.82 * scale, 0.28 * scale, [0.20, 0.22, 0.25]);
+  }
+
+  // Exact Blue Fan Window Ring + 4 Spinning Blades + Label (x=2.35, y=-2.5, z=0.95)
+  {
+    const fc = proj(2.35, -2.5, 0.95);
+    const fr = 0.43 * scale;
+    ctx.strokeStyle = rgbStr([0.25, 0.65, 0.90]);
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(fc[0], fc[1], fr, 0, Math.PI * 2); ctx.stroke();
+    if (S > 0) {
+      ctx.lineWidth = 3.2; ctx.lineCap = "round";
+      for (let j = 1; j <= 4; j++) {
+        const a = (j - 1) * Math.PI / 2 + 12 * S * t;
+        const p1 = proj(2.35 + 0.05 * Math.cos(a), -2.5, 0.95 + 0.05 * Math.sin(a));
+        const p2 = proj(2.35 + 0.35 * Math.cos(a), -2.5, 0.95 + 0.35 * Math.sin(a));
+        ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+      }
+    }
+    const ft = proj(2.35, -2.5, 0.35);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 9.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(S > 0 ? `Fan ${Math.round(100 * S)}%` : "Fan OFF", ft[0], ft[1]);
+  }
+
+  // Exact Front Thermostat Panel ([-1.95..1.95], y=-3.29, z=[0.42..1.32])
+  {
+    const tl = proj(-1.95, -3.29, 1.32), br = proj(1.95, -3.29, 0.42);
+    ctx.fillStyle = rgbStr([0.10, 0.13, 0.17], 0.94);
+    ctx.fillRect(tl[0], tl[1], br[0] - tl[0], br[1] - tl[1]);
+
+    let ledCol = [0.88, 0.20, 0.20], modeTxt = "Thermostat: OFF", modeCol = [1, 0.55, 0.55];
+    let powTxt = `Heater: ${Qin.toFixed(0)} W (Constant)`;
+    if (t === 0 && pop === 0) {
+      ledCol = [0.5, 0.5, 0.5]; modeTxt = "Thermostat: Ready"; modeCol = [1, 1, 1];
+      powTxt = "Heater: 0 W";
+    } else if (frame.mode === 1) {
+      ledCol = [1, 0.62, 0.10]; modeTxt = "Thermostat: Heating"; modeCol = [1, 0.86, 0.45];
+      powTxt = `Heater: ${Qin.toFixed(0)} W | Target: ${frame.T_set.toFixed(0)} C`;
+    } else if (frame.mode === 2) {
+      ledCol = [0.18, 0.85, 0.42]; modeTxt = "Thermostat: Holding"; modeCol = [0.55, 1, 0.72];
+      powTxt = `Hold: ${Qin.toFixed(0)} W | Target: ${frame.T_set.toFixed(0)} C`;
+    }
+
+    const pLED = proj(-1.68, -3.34, 1.12);
+    ctx.fillStyle = rgbStr(ledCol); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(pLED[0], pLED[1], 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    const pM = proj(-1.45, -3.35, 1.12);
+    ctx.fillStyle = rgbStr(modeCol); ctx.font = "bold 9.5px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText(modeTxt, pM[0], pM[1]);
+
+    const pP = proj(0, -3.35, 0.72);
+    ctx.fillStyle = rgbStr([0.82, 0.90, 1.0]); ctx.font = "9px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(powTxt, pP[0], pP[1]);
+  }
+
+  // Helper for crisp MATLAB-style text pills at (0, 0, z)
+  const drawPill = (z, txt, bgCol, fgCol, fontStr, padX = 7, padY = 3) => {
+    const pt = proj(0, 0, z);
+    ctx.font = fontStr;
+    const tw = ctx.measureText(txt).width;
+    const th = parseInt(fontStr.match(/\d+/)[0], 10) + padY * 2;
+    ctx.fillStyle = bgCol;
+    ctx.fillRect(pt[0] - tw / 2 - padX, pt[1] - th / 2, tw + padX * 2, th);
+    ctx.fillStyle = fgCol;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(txt, pt[0], pt[1] + 0.5);
+  };
+
+  // Exact MATLAB Stacked Top Banners & Readout Pills (z = 8.15, 7.55, 7.05, 6.72, 6.32)
+  drawPill(8.15, names[tIdx], rgbStr(bars[tIdx]), "#ffffff", "bold 12px sans-serif", 10, 4);
+
+  let banTxt = "Ready - adjust settings and press Run";
+  let banBg = rgbStr([0.91, 0.94, 0.98]), banFg = rgbStr([0.15, 0.25, 0.35]);
+  if (t > 0) {
+    if (Tk >= 210 || burn > 1) {
+      banTxt = `WARNING: Burning! (${burn.toFixed(1)}% burnt)`;
+      banBg = rgbStr([0.82, 0.15, 0.15]); banFg = "#ffffff";
+    } else if (Tk >= 180 && Tk <= 200) {
+      banTxt = `Ideal Popping Zone (t = ${t.toFixed(0)} s | ${pop.toFixed(0)}% popped)`;
+      banBg = rgbStr([0.84, 0.96, 0.88]); banFg = rgbStr([0.06, 0.36, 0.18]);
     } else {
-      ctx.fillStyle = "#eab322";
-      ctx.strokeStyle = "#8a5a08";
-      ctx.beginPath(); ctx.arc(kx, ky, 3.8 * k.rScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      banTxt = `Heating Up (t = ${t.toFixed(0)} s | Q_in = ${Qin.toFixed(0)} W)`;
+      banBg = rgbStr([0.90, 0.94, 0.99]); banFg = rgbStr([0.16, 0.26, 0.42]);
     }
   }
-
-  // Smoke puffs if burning
-  if (burn > 1.0) {
-    for (let s = 0; s < 4; s++) {
-      const sx = cx + (s - 1.5) * 14 + 7 * Math.sin(2.2 * tNow + s * 1.4);
-      const sy = baseY - ry * 0.35 - s * 16 - 5 * Math.cos(1.9 * tNow + s);
-      ctx.fillStyle = `rgba(55, 52, 56, ${0.42 - s * 0.06})`;
-      ctx.beginPath(); ctx.arc(sx, sy, 14 + s * 3, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  ctx.restore();
-
-  // Glass dome outline + specular shine
-  ctx.strokeStyle = "rgba(220,235,250,0.75)";
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY, rx, ry, 0, Math.PI, 0, false);
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(255,255,255,0.65)";
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.ellipse(cx - rx * 0.08, baseY, rx * 0.80, ry * 0.84, 0, Math.PI * 1.12, Math.PI * 1.38, false);
-  ctx.stroke();
-
-  // Top vent cap
-  ctx.fillStyle = "#2b303a";
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY - ry + 2, 16, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Red Dash Base + handles
-  ctx.fillStyle = "#272b33";
-  ctx.fillRect(cx - rx - 16, baseY + 14, 18, 10);
-  ctx.fillRect(cx + rx - 2, baseY + 14, 18, 10);
-
-  const baseGrad = ctx.createLinearGradient(cx - rx, baseY, cx + rx, baseY);
-  baseGrad.addColorStop(0, "#9e1c20"); baseGrad.addColorStop(0.5, "#d62a2e"); baseGrad.addColorStop(1, "#8c1518");
-  ctx.fillStyle = baseGrad;
-  ctx.beginPath();
-  ctx.moveTo(cx - rx - 4, baseY);
-  ctx.lineTo(cx + rx + 4, baseY);
-  ctx.lineTo(cx + rx * 0.88, baseY + 52);
-  ctx.quadraticCurveTo(cx, baseY + 62, cx - rx * 0.88, baseY + 52);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = "#5c0d10"; ctx.lineWidth = 1.6; ctx.stroke();
-
-  // Front thermostat digital panel
-  const px = cx - 64, py = baseY + 15, pw = 104, ph = 30;
-  ctx.fillStyle = "#161b24";
-  ctx.strokeStyle = "#cfd6e0";
-  ctx.lineWidth = 1;
-  ctx.fillRect(px, py, pw, ph);
-  ctx.strokeRect(px, py, pw, ph);
-
-  let ledCol = "#e03838", modeTxt = "Thermostat: OFF", powTxt = `Heater: ${Qin.toFixed(0)} W`;
-  if (frame.mode === 1) { ledCol = "#ff9f1c"; modeTxt = "Therm: Heating"; powTxt = `${Qin.toFixed(0)} W | Set ${frame.T_set.toFixed(0)} C`; }
-  else if (frame.mode === 2) { ledCol = "#2fd16b"; modeTxt = "Therm: Holding"; powTxt = `Hold ${Qin.toFixed(0)} W | ${frame.T_set.toFixed(0)} C`; }
-
-  ctx.fillStyle = ledCol;
-  ctx.beginPath(); ctx.arc(px + 9, py + 10, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 9.5px sans-serif"; ctx.textAlign = "left";
-  ctx.fillText(modeTxt, px + 17, py + 13);
-  ctx.fillStyle = "#bfd9ff"; ctx.font = "9px sans-serif";
-  ctx.fillText(powTxt, px + 8, py + 25);
-
-  // Fan badge on right side of base (spinning blades when fan ON)
-  const fx = cx + 62, fy = baseY + 26;
-  ctx.fillStyle = "#172030";
-  ctx.strokeStyle = fanOn ? "#58c4ff" : "#5e7594";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.arc(fx, fy, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.save();
-  ctx.translate(fx, fy);
-  ctx.rotate(fanOn ? tNow * (2 + 6 * fanSpeed / 100) : 0);
-  ctx.fillStyle = fanOn ? "#58c4ff" : "#6c87a8";
-  for (let b = 0; b < 4; b++) {
-    ctx.rotate(Math.PI / 2);
-    ctx.beginPath(); ctx.ellipse(0, -5, 2.3, 5, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 8.5px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText(`Fan ${fanOn ? fanSpeed : 0}%`, fx, fy + 22);
-
-  // Top title + status banner + clean readout box (no broken underscores!)
-  const lightTheme = (theme === "free");
-  ctx.fillStyle = lightTheme ? "#1f2b3d" : "#ffffff";
-  ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText(title, cx, 18);
-
-  let banText, banBg, banFg;
-  if (Tk >= 210 || burn > 1.0) {
-    banText = `WARNING: Burning! (${burn.toFixed(1)}% burnt)`;
-    banBg = "#cf2626"; banFg = "#ffffff";
-  } else if (Tk >= 180 && Tk <= 200) {
-    banText = `Ideal Popping Zone (t = ${tNow.toFixed(0)} s | ${pop.toFixed(0)}% popped)`;
-    banBg = "#d5f5e0"; banFg = "#0d592b";
-  } else {
-    banText = `Heating Up (t = ${tNow.toFixed(0)} s | Q_in = ${Qin.toFixed(0)} W)`;
-    banBg = "#e4eefb"; banFg = "#1c3b68";
-  }
-  ctx.fillStyle = banBg;
-  ctx.fillRect(cx - 118, 25, 236, 20);
-  ctx.fillStyle = banFg; ctx.font = "bold 11px sans-serif";
-  ctx.fillText(banText, cx, 39);
-
-  // Clean telemetry readout box
-  ctx.fillStyle = "rgba(255,255,255,0.92)";
-  ctx.fillRect(cx - 110, 49, 220, 31);
-  ctx.fillStyle = "#192231"; ctx.font = "bold 10px sans-serif";
-  ctx.fillText(`T_air: ${Ta.toFixed(1)} C  |  T_kernel: ${Tk.toFixed(1)} C`, cx, 61);
-  ctx.fillText(`P: ${P.toFixed(1)} kPa  |  Popped: ${pop.toFixed(0)}%`, cx, 74);
-  ctx.fillStyle = lightTheme ? "#3b485c" : "#e3eaf5";
-  ctx.font = "bold 9.5px sans-serif";
-  ctx.fillText("Closed Chamber (Constant Volume)", cx, 93);
+  drawPill(7.55, banTxt, banBg, banFg, "bold 10.5px sans-serif", 7, 3);
+  drawPill(7.05, `T_air: ${Ta.toFixed(1)} C  |  T_kernel: ${Tk.toFixed(1)} C`, rgbStr([0.96, 0.96, 0.98]), "#111827", "bold 9.8px sans-serif", 5, 2);
+  drawPill(6.70, `P: ${frame.P_kPa.toFixed(1)} kPa  |  Popped: ${pop.toFixed(0)}%`, rgbStr([0.96, 0.96, 0.98]), "#111827", "bold 9.8px sans-serif", 5, 2);
+  drawPill(6.32, "Closed Chamber (Constant Volume)", rgbStr([0.96, 0.96, 0.98]), "#111827", "bold 9.5px sans-serif", 5, 2);
 }
 
 // =========================================================================
