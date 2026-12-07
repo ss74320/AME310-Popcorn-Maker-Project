@@ -1,7 +1,4 @@
 function out = dormChallenges(action, arg1, arg2)
-% DORMCHALLENGES Create missions or grade a simulation result.
-% challenges = dormChallenges('list');
-% result = dormChallenges('grade', simResult, challenge);
 
     switch lower(action)
         case 'list'
@@ -14,7 +11,6 @@ function out = dormChallenges(action, arg1, arg2)
 end
 
 function challenges = createChallenges()
-% Each structure contains the mission text, initial settings and targets.
 
     %% Challenge 1: Movie Night
     c1.id = 1;
