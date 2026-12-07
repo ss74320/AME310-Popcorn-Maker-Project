@@ -1,11 +1,7 @@
 classdef DormPartyPopcornApp < matlab.apps.AppBase
 % DormPartyPopcornApp - Interactive MATLAB simulator and game for a
 % closed-transient Dash popcorn maker with a thermostat upgrade.
-%
 % Run by typing: DormPartyPopcornApp
-% Keep this file and the four supporting .m files in the same folder.
-% Properties store UI handles and simulation state; methods create the UI
-% and respond to user actions. The timer replays precomputed model results.
 
     properties (Access = public)
         UIFigure    matlab.ui.Figure
