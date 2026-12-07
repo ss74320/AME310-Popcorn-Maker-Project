@@ -1,12 +1,4 @@
 function plotResults(plotType, varargin)
-% plotResults - Draw the requested graph on existing MATLAB UI axes.
-% varargin holds the additional inputs, which depend on the plot type.
-% Usage:
-%   plotResults('temp', ax, res, k)
-%   plotResults('pop', ax, res, k)
-%   plotResults('energy', ax, res, k)
-%   plotResults('compare', axT, axP, axQ, a, b)
-% res is a simulation result; k is the current animation frame.
 
     switch lower(plotType)
         case 'temp'
