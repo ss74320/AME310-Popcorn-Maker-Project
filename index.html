@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Popcorn Maker 3000 — AME 310 Thermodynamics Simulator</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Popcorn Maker 3000">
+<meta name="theme-color" content="#8e171f">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='28' fill='%238e171f' stroke='%23f5c946' stroke-width='4'/%3E%3Cpath d='M28 76 A36 42 0 0 1 100 76 Z' fill='%23ffe8a3' fill-opacity='0.35' stroke='%23eef4fc' stroke-width='3'/%3E%3Ccircle cx='46' cy='67' r='9' fill='%23fff9e3' stroke='%23d9b44a' stroke-width='1.5'/%3E%3Ccircle cx='58' cy='58' r='10' fill='%23fffdf2' stroke='%23d9b44a' stroke-width='1.5'/%3E%3Ccircle cx='72' cy='58' r='9.5' fill='%23fff8de' stroke='%23d9b44a' stroke-width='1.5'/%3E%3Ccircle cx='83' cy='67' r='9' fill='%23fffdf0' stroke='%23d9b44a' stroke-width='1.5'/%3E%3Ccircle cx='64' cy='48' r='9' fill='%23fffef5' stroke='%23d9b44a' stroke-width='1.5'/%3E%3Ccircle cx='64' cy='69' r='9' fill='%23fffef5' stroke='%23d9b44a' stroke-width='1.5'/%3E%3Cellipse cx='64' cy='34' rx='11' ry='4.5' fill='%23272d38'/%3E%3Cpath d='M26 76 L102 76 L96 101 Q64 108 32 101 Z' fill='%23e03136' stroke='%235c0c10' stroke-width='2'/%3E%3Crect x='44' y='83' width='40' height='14' rx='3' fill='%23171d26' stroke='%23d5dde8' stroke-width='1.2'/%3E%3Ccircle cx='52' cy='90' r='3.5' fill='%232fd16b'/%3E%3Crect x='59' y='88' width='20' height='4' rx='2' fill='%238fd3ff'/%3E%3C/svg%3E">
+<link id="apple-icon-link" rel="apple-touch-icon" href="">
+<style>
+  :root {
+    --crimson: #8e171f;
+    --crimson-dark: #6d1016;
+    --gold: #f5c946;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #d5dce6;
+    --text: #1b2230;
+    --muted: #556072;
+    --green: #1b8048;
+    --blue: #1e62a8;
+    --red: #c92828;
+    --purple: #6b3fa0;
+    --orange: #c9581a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+  }
+  /* Top Tab Navigation */
+  .topbar {
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    border: 1px solid var(--border);
+    border-bottom: none;
+    background: #eef1f6;
+    color: #3a4456;
+    padding: 8px 16px;
+    border-radius: 6px 6px 0 0;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .tab-btn:hover { background: #e3e8f0; }
+  .tab-btn.active {
+    background: #ffffff;
+    color: var(--crimson);
+    border-color: var(--border);
+    position: relative;
+    top: 1px;
+    padding-bottom: 9px;
+  }
+  .app-tag {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+    padding-bottom: 8px;
+  }
+  .tab-panel { display: none; padding: 12px 14px 20px 14px; max-width: 1480px; margin: 0 auto; }
+  .tab-panel.active { display: block; }
+
+  /* Main Menu */
+  .hero {
+    background: linear-gradient(135deg, #7f1219 0%, #a51e27 100%);
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin-bottom: 16px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+  }
+  .hero h1 { margin: 0 0 6px 0; font-size: 28px; color: var(--gold); letter-spacing: -0.3px; }
+  .hero .sub { margin: 0 0 6px 0; font-size: 15px; font-weight: 600; color: #ffffff; }
+  .hero .desc { margin: 0; font-size: 13px; color: #f4e6e6; }
+  .progress-strip {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    margin-bottom: 16px;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .menu-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .menu-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+  .menu-card h2 { margin: 0 0 10px 0; font-size: 18px; }
+  .menu-card ul {
+    margin: 0 0 18px 0;
+    padding-left: 18px;
+    color: #2f3847;
+    line-height: 1.55;
+    font-size: 13.5px;
+  }
+  .menu-card li { margin-bottom: 4px; }
+
+  /* 3-column Lab Layout */
+  .lab-grid {
+    display: grid;
+    grid-template-columns: 305px 415px minmax(360px, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  }
+  .panel-title {
+    font-weight: 700;
+    font-size: 13px;
+    color: #263042;
+    margin: 0 0 8px 0;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #e6ebf2;
+  }
+  .controls-panel { background: #f9fafc; }
+
+  /* Controls */
+  .ctrl-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+    font-size: 12px;
+    margin: 7px 0 3px 0;
+    color: #222b3a;
+  }
+  .ctrl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 7px 0;
+    gap: 8px;
+  }
+  select {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #bfc8d6;
+    border-radius: 5px;
+    background: #fff;
+    font-size: 12.5px;
+    color: var(--text);
+  }
+  .story-box {
+    background: #fffbf0;
+    border: 1px solid #e7d9b5;
+    border-radius: 6px;
+    padding: 8px 9px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #342f22;
+    margin: 7px 0;
+  }
+  .batch-info {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #33455e;
+    margin: 4px 0 6px 0;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--crimson);
+    cursor: pointer;
+    margin: 1px 0 2px 0;
+  }
+  input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
+  .ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: #6b7688;
+    margin-bottom: 2px;
+  }
+  /* Toggle Switch */
+  .switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #4b5567;
+  }
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 42px;
+    height: 22px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider-sw {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: #c5ccd8;
+    border-radius: 22px;
+    transition: 0.2s;
+  }
+  .slider-sw:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+  }
+  .switch input:checked + .slider-sw { background: var(--green); }
+  .switch.blue-sw input:checked + .slider-sw { background: var(--blue); }
+  .switch input:checked + .slider-sw:before { transform: translateX(20px); }
+
+  /* Buttons */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 9px;
+  }
+  .btn {
+    border: 1px solid #c4ccd8;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    background: #f2f4f8;
+    color: #202836;
+    transition: filter 0.12s, transform 0.05s;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(0.95); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-green  { background: #1e874b; color: #fff; border-color: #166a3a; }
+  .btn-blue   { background: #266bb0; color: #fff; border-color: #1d538a; }
+  .btn-gold   { background: #f2da99; color: #362909; border-color: #d6ba6d; }
+  .btn-purple { background: #6b429e; color: #fff; border-color: #53317d; }
+  .btn-red    { background: #cf3632; color: #fff; border-color: #a62622; }
+  .btn-orange { background: #cc571e; color: #fff; border-color: #a44213; }
+  .btn-full   { width: 100%; }
+
+  /* Center Anim + Scorecard */
+  .anim-canvas {
+    width: 100%;
+    height: 330px;
+    display: block;
+    border-radius: 6px;
+    background: #eef2f7;
+  }
+  .stats-bar {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: #edf2f8;
+    border: 1px solid #d5dfe9;
+    border-radius: 5px;
+    padding: 6px 8px;
+    margin: 7px 0;
+    text-align: center;
+    color: #1e2a3b;
+  }
+  table.score-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    margin: 6px 0;
+  }
+  table.score-tbl th, table.score-tbl td {
+    border: 1px solid #d5dce6;
+    padding: 4px 6px;
+    text-align: left;
+  }
+  table.score-tbl th { background: #eef1f6; font-weight: 700; }
+  .status-pass { color: #126b38; font-weight: 700; background: #eaf8ef; text-align: center !important; }
+  .status-fail { color: #b51f1f; font-weight: 700; background: #fdecec; text-align: center !important; }
+
+  .notes-box {
+    border: 1px solid #d5dce6;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    line-height: 1.42;
+    min-height: 68px;
+    background: #f7f9fc;
+    margin-top: 6px;
+  }
+  .notes-pass { background: #eaf8ef; border-color: #9dd4b1; color: #124426; }
+  .notes-fail { background: #fdeeee; border-color: #eab0b0; color: #5b1818; }
+  .notes-warn { background: #fff7e3; border-color: #ebd08c; color: #59410a; }
+
+  /* Plots */
+  .plot-stack { display: flex; flex-direction: column; gap: 8px; }
+  .plot-canvas {
+    width: 100%;
+    height: 222px;
+    display: block;
+    background: #ffffff;
+    border: 1px solid #e6ebf2;
+    border-radius: 5px;
+  }
+
+  /* Compare Tab */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 470px 1fr;
+    gap: 10px;
+  }
+  .compare-plot {
+    width: 100%;
+    height: 310px;
+    display: block;
+    background: #ffffff;
+  }
+  .case-lbl { font-weight: 700; font-size: 12px; margin: 5px 0; }
+  .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+
+  /* Toast / Hint Modal */
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    background: #1d2636;
+    color: #fff;
+    padding: 10px 15px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+    z-index: 50;
+    max-width: 380px;
+    display: none;
+  }
+  .divider { border-top: 1px solid #dde3ec; margin: 9px 0 6px 0; }
+
+  /* App Icon Launch Screen */
+  #app-launcher {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: radial-gradient(circle at 50% 35%, #2b2342 0%, #151424 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    text-align: center;
+    padding: 24px;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  #app-launcher.hidden {
+    opacity: 0;
+    transform: scale(1.06);
+    pointer-events: none;
+  }
+  .launcher-icon-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 36px;
+    transition: transform 0.18s ease, filter 0.18s ease;
+    filter: drop-shadow(0 16px 32px rgba(0,0,0,0.48));
+  }
+  .launcher-icon-btn:hover {
+    transform: translateY(-6px) scale(1.04);
+    filter: drop-shadow(0 22px 40px rgba(245, 201, 70, 0.32));
+  }
+  .launcher-icon-btn:active {
+    transform: scale(0.97);
+  }
+  .launcher-name {
+    margin: 18px 0 6px 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #ffffff;
+  }
+  .launcher-sub {
+    margin: 0 0 22px 0;
+    font-size: 14px;
+    color: #c8d0e0;
+  }
+  .launcher-cta {
+    background: #f5c946;
+    color: #3a0b0e;
+    border: none;
+    border-radius: 999px;
+    padding: 10px 26px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(245,201,70,0.28);
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .launcher-cta:hover { transform: translateY(-2px); filter: brightness(1.04); }
+
+  @media (max-width: 1120px) {
+    .lab-grid { grid-template-columns: 1fr; }
+    .menu-grid { grid-template-columns: 1fr; }
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- App Icon Launcher Screen -->
+<div id="app-launcher">
+  <button class="launcher-icon-btn" onclick="launchApp()" aria-label="Open Dorm Party Popcorn Maker App">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="152" height="152">
+      <defs>
+        <linearGradient id="l-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#b51f29"/>
+          <stop offset="100%" stop-color="#5e0b11"/>
+        </linearGradient>
+        <linearGradient id="l-base" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#c42127"/>
+          <stop offset="50%" stop-color="#f23d42"/>
+          <stop offset="100%" stop-color="#a1171c"/>
+        </linearGradient>
+        <radialGradient id="l-dome" cx="38%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58"/>
+          <stop offset="65%" stop-color="#ffe8a3" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#ffaa3b" stop-opacity="0.40"/>
+        </radialGradient>
+      </defs>
+      <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#l-bg)" stroke="#f5c946" stroke-width="3.5"/>
+      <ellipse cx="64" cy="107" rx="38" ry="6" fill="#000000" fill-opacity="0.30"/>
+      <path d="M28 76 A36 42 0 0 1 100 76 Z" fill="url(#l-dome)" stroke="#eef4fc" stroke-width="2.6"/>
+      <g stroke="#d9b44a" stroke-width="1.3">
+        <circle cx="44" cy="67" r="8.5" fill="#fff9e3"/><circle cx="56" cy="59" r="9.5" fill="#fffdf2"/>
+        <circle cx="71" cy="58" r="9.2" fill="#fff8de"/><circle cx="83" cy="67" r="8.5" fill="#fffdf0"/>
+        <circle cx="63" cy="48" r="8.8" fill="#fffef5"/><circle cx="51" cy="70" r="8.0" fill="#fff5cc"/>
+        <circle cx="75" cy="70" r="8.2" fill="#fff6d4"/><circle cx="63" cy="69" r="9.0" fill="#fffef5"/>
+      </g>
+      <g fill="#f0b422" stroke="#8a5a08" stroke-width="1">
+        <circle cx="38" cy="73" r="3.4"/><circle cx="90" cy="73" r="3.4"/><circle cx="58" cy="74" r="3.2"/>
+      </g>
+      <path d="M36 66 A29 34 0 0 1 54 39" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.76"/>
+      <ellipse cx="64" cy="34" rx="11" ry="4.5" fill="#272d38" stroke="#141820" stroke-width="1.4"/>
+      <rect x="19" y="83" width="11" height="7" rx="3" fill="#232830"/>
+      <rect x="98" y="83" width="11" height="7" rx="3" fill="#232830"/>
+      <path d="M26 76 L102 76 L96 101 Q64 108 32 101 Z" fill="url(#l-base)" stroke="#5c0c10" stroke-width="2"/>
+      <rect x="44" y="83" width="40" height="14" rx="3" fill="#171d26" stroke="#d5dde8" stroke-width="1.2"/>
+      <circle cx="52" cy="90" r="3.3" fill="#2fd16b"/>
+      <rect x="59" y="88" width="20" height="4" rx="2" fill="#8fd3ff"/>
+    </svg>
+  </button>
+  <h1 class="launcher-name">Popcorn Maker 3000</h1>
+  <p class="launcher-sub">Dorm Party Popcorn Simulator &bull; AME 310 Thermodynamics Virtual Lab</p>
+  <button class="launcher-cta" onclick="launchApp()">Click Icon to Open App</button>
+</div>
+
+<div class="topbar">
+  <div style="display:flex; align-items:center; gap:10px;">
+    <a href="#" onclick="openTab('menu'); return false;" title="Popcorn Maker 3000 — Home" style="display:inline-flex; align-items:center; padding-bottom:6px; text-decoration:none;">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="28" height="28" style="border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);">
+        <rect x="4" y="4" width="120" height="120" rx="28" fill="#8e171f" stroke="#f5c946" stroke-width="5"/>
+        <path d="M28 76 A36 42 0 0 1 100 76 Z" fill="#ffe8a3" fill-opacity="0.35" stroke="#eef4fc" stroke-width="3"/>
+        <circle cx="46" cy="67" r="9" fill="#fff9e3" stroke="#d9b44a" stroke-width="1.5"/>
+        <circle cx="58" cy="58" r="10" fill="#fffdf2" stroke="#d9b44a" stroke-width="1.5"/>
+        <circle cx="72" cy="58" r="9.5" fill="#fff8de" stroke="#d9b44a" stroke-width="1.5"/>
+        <circle cx="83" cy="67" r="9" fill="#fffdf0" stroke="#d9b44a" stroke-width="1.5"/>
+        <circle cx="64" cy="48" r="9" fill="#fffef5" stroke="#d9b44a" stroke-width="1.5"/>
+        <circle cx="64" cy="69" r="9" fill="#fffef5" stroke="#d9b44a" stroke-width="1.5"/>
+        <ellipse cx="64" cy="34" rx="11" ry="4.5" fill="#272d38"/>
+        <path d="M26 76 L102 76 L96 101 Q64 108 32 101 Z" fill="#e03136" stroke="#5c0c10" stroke-width="2"/>
+        <rect x="44" y="83" width="40" height="14" rx="3" fill="#171d26" stroke="#d5dde8" stroke-width="1.2"/>
+        <circle cx="52" cy="90" r="3.5" fill="#2fd16b"/>
+        <rect x="59" y="88" width="20" height="4" rx="2" fill="#8fd3ff"/>
+      </svg>
+    </a>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="menu">Main Menu</button>
+      <button class="tab-btn" data-tab="game">Dorm Party Game</button>
+      <button class="tab-btn" data-tab="free">Free Play</button>
+      <button class="tab-btn" data-tab="compare">Compare Cases</button>
+    </div>
+  </div>
+  <div class="app-tag">Popcorn Maker 3000 &bull; AME 310</div>
+</div>
+
+<!-- ==================== TAB 1: MAIN MENU ==================== -->
+<section id="tab-menu" class="tab-panel active">
+  <div class="hero" style="display:flex; align-items:center; gap:20px;">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="76" height="76" style="flex-shrink:0; filter:drop-shadow(0 4px 8px rgba(0,0,0,0.28));">
+      <rect x="4" y="4" width="120" height="120" rx="28" fill="#6b0d14" stroke="#f5c946" stroke-width="4"/>
+      <path d="M28 76 A36 42 0 0 1 100 76 Z" fill="#ffe8a3" fill-opacity="0.34" stroke="#eef4fc" stroke-width="2.6"/>
+      <g stroke="#d9b44a" stroke-width="1.3">
+        <circle cx="44" cy="67" r="8.5" fill="#fff9e3"/><circle cx="56" cy="59" r="9.5" fill="#fffdf2"/>
+        <circle cx="71" cy="58" r="9.2" fill="#fff8de"/><circle cx="83" cy="67" r="8.5" fill="#fffdf0"/>
+        <circle cx="63" cy="48" r="8.8" fill="#fffef5"/><circle cx="51" cy="70" r="8.0" fill="#fff5cc"/>
+        <circle cx="75" cy="70" r="8.2" fill="#fff6d4"/><circle cx="63" cy="69" r="9.0" fill="#fffef5"/>
+      </g>
+      <path d="M36 66 A29 34 0 0 1 54 39" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.72"/>
+      <ellipse cx="64" cy="34" rx="11" ry="4.5" fill="#272d38"/>
+      <rect x="19" y="83" width="11" height="7" rx="3" fill="#232830"/>
+      <rect x="98" y="83" width="11" height="7" rx="3" fill="#232830"/>
+      <path d="M26 76 L102 76 L96 101 Q64 108 32 101 Z" fill="#e53438" stroke="#5c0c10" stroke-width="2"/>
+      <rect x="44" y="83" width="40" height="14" rx="3" fill="#171d26" stroke="#d5dde8" stroke-width="1.2"/>
+      <circle cx="52" cy="90" r="3.3" fill="#2fd16b"/>
+      <rect x="59" y="88" width="20" height="4" rx="2" fill="#8fd3ff"/>
+    </svg>
+    <div>
+      <h1>Popcorn Maker 3000</h1>
+      <p class="sub">Dorm Party Popcorn Simulator &mdash; Closed-Transient Thermostat &amp; Hot-Air Circulation Upgrades</p>
+      <p class="desc">Models chamber air &amp; aluminum plate temperature, popcorn kernel temperature, ideal-gas pressure, popping &amp; scorching kinetics, cubic-law fan work, and First Law energy balance.</p>
+    </div>
+  </div>
+  <div class="progress-strip">
+    <span id="menu-progress">Dorm Party Challenges Completed: 0 / 4</span>
+    <span style="font-size:12px; color:#556072; font-weight:500;">RK4 Solver (&Delta;t = 0.25 s, 240 s) &bull; Oil-Free Two-Node Closed System</span>
+  </div>
+  <div class="menu-grid">
+    <div class="menu-card">
+      <div>
+        <h2 style="color:var(--orange);">Dorm Party Game</h2>
+        <ul>
+          <li>Play through 4 dorm party popcorn challenges:</li>
+          <li>Movie night rescue (turn on the thermostat!)</li>
+          <li>Late-night study snack on an energy budget</li>
+          <li>Big batch for game night with friends</li>
+          <li>Cold balcony party with extra heat loss</li>
+        </ul>
+      </div>
+      <button class="btn btn-orange btn-full" onclick="openTab('game')">Play Dorm Party Game</button>
+    </div>
+    <div class="menu-card">
+      <div>
+        <h2 style="color:var(--blue);">Free Play</h2>
+        <ul>
+          <li>Experiment freely with the popcorn maker:</li>
+          <li>Adjust heater power, kernel mass, and room temp</li>
+          <li>Toggle the thermostat ON/OFF and tune setpoint</li>
+          <li>Test the hot-air circulation fan &amp; speed (0&ndash;100%)</li>
+          <li>Save any two runs as Case A or Case B to compare</li>
+        </ul>
+      </div>
+      <button class="btn btn-blue btn-full" onclick="openTab('free')">Open Free Play</button>
+    </div>
+    <div class="menu-card">
+      <div>
+        <h2 style="color:var(--green);">Compare Cases</h2>
+        <ul>
+          <li>Compare two operating setups side-by-side:</li>
+          <li>Stock 850 W popper (Thermostat OFF) vs. Thermostat ON</li>
+          <li>Fan OFF vs. Fan ON (60% optimal operating speed)</li>
+          <li>Compare peak temps, burnt %, pressure, and energy (kJ)</li>
+          <li>Overlay any two saved runs from Free Play</li>
+        </ul>
+      </div>
+      <button class="btn btn-green btn-full" onclick="openTab('compare')">Open Comparison</button>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TAB 2: DORM PARTY GAME ==================== -->
+<section id="tab-game" class="tab-panel">
+  <div class="lab-grid">
+    <div class="panel controls-panel">
+      <div class="panel-title">Challenge &amp; Controls</div>
+      <div class="ctrl-label" style="margin-top:2px;">Choose a Dorm Party Challenge:</div>
+      <select id="g-level"></select>
+      <div id="g-story" class="story-box"></div>
+      <div id="g-info" class="batch-info"></div>
+
+      <div class="ctrl-row">
+        <span style="font-weight:700; color:var(--green);">Thermostat Switch:</span>
+        <div class="switch-wrap">OFF <label class="switch"><input type="checkbox" id="g-therm"><span class="slider-sw"></span></label> ON</div>
+      </div>
+
+      <div class="ctrl-row">
+        <span style="font-weight:600;">Animation Speed:</span>
+        <select id="g-speed" style="width:110px;">
+          <option value="2">2x</option>
+          <option value="5" selected>5x</option>
+          <option value="10">10x</option>
+        </select>
+      </div>
+
+      <div class="ctrl-label"><span>Heater Power:</span><span id="g-pow-val">850 W</span></div>
+      <input type="range" id="g-pow" min="400" max="1200" step="5" value="850">
+      <div class="ticks"><span>400</span><span>600</span><span>800</span><span>1000</span><span>1200</span></div>
+
+      <div class="ctrl-label"><span>Thermostat Setpoint:</span><span id="g-set-val">188 &deg;C</span></div>
+      <input type="range" id="g-set" min="170" max="220" step="1" value="188">
+      <div class="ticks"><span>170</span><span>185</span><span>195</span><span>210</span><span>220</span></div>
+
+      <div class="ctrl-label"><span>Hold Power:</span><span id="g-hold-val">200 W</span></div>
+      <input type="range" id="g-hold" min="50" max="450" step="5" value="200">
+      <div class="ticks"><span>50</span><span>150</span><span>250</span><span>350</span><span>450</span></div>
+
+      <div class="divider"></div>
+      <div class="ctrl-row">
+        <span style="font-weight:700; color:var(--blue);">Air Circulation:</span>
+        <div class="switch-wrap">OFF <label class="switch blue-sw"><input type="checkbox" id="g-fan"><span class="slider-sw"></span></label> ON</div>
+      </div>
+      <div class="ctrl-label"><span>Fan Speed:</span><span id="g-fspd-val">60 %</span></div>
+      <input type="range" id="g-fspd" min="0" max="100" step="5" value="60">
+      <div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+
+      <div class="btn-grid">
+        <button class="btn btn-green" id="g-run">Run Live</button>
+        <button class="btn" id="g-pause" disabled>Pause</button>
+        <button class="btn btn-blue" id="g-instant">Instant Result</button>
+        <button class="btn" id="g-reset">Reset</button>
+        <button class="btn btn-gold" id="g-hint">Show Hint</button>
+        <button class="btn btn-purple" id="g-compare">Compare vs. Baseline</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Popcorn Maker &amp; Score</div>
+      <canvas id="g-anim" class="anim-canvas"></canvas>
+      <div id="g-stats" class="stats-bar">t: 0s | T_air: 25.0C | T_k: 25.0C | P: 101.3kPa | Pop: 0.0% | E: 0.0kJ</div>
+      <table class="score-tbl">
+        <thead><tr><th>Metric</th><th>Result</th><th>Target</th><th style="text-align:center;">Status</th></tr></thead>
+        <tbody id="g-score-body"></tbody>
+      </table>
+      <div id="g-notes" class="notes-box">Adjust the controls on the left and press Run Live or Instant Result.</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Live Plots</div>
+      <div class="plot-stack">
+        <canvas id="g-plot-temp" class="plot-canvas"></canvas>
+        <canvas id="g-plot-pop" class="plot-canvas"></canvas>
+        <canvas id="g-plot-energy" class="plot-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TAB 3: FREE PLAY ==================== -->
+<section id="tab-free" class="tab-panel">
+  <div class="lab-grid">
+    <div class="panel controls-panel">
+      <div class="panel-title">Free-Play Controls</div>
+
+      <div class="ctrl-row">
+        <span style="font-weight:700; color:var(--green);">Thermostat Switch:</span>
+        <div class="switch-wrap">OFF <label class="switch"><input type="checkbox" id="f-therm" checked><span class="slider-sw"></span></label> ON</div>
+      </div>
+
+      <div class="ctrl-label"><span>Heater Power:</span><span id="f-pow-val">850 W</span></div>
+      <input type="range" id="f-pow" min="400" max="1200" step="5" value="850">
+      <div class="ticks"><span>400</span><span>600</span><span>800</span><span>1000</span><span>1200</span></div>
+
+      <div class="ctrl-label"><span>Kernel Mass:</span><span id="f-mass-val">0.10 kg</span></div>
+      <input type="range" id="f-mass" min="0.05" max="0.25" step="0.01" value="0.10">
+      <div class="ticks"><span>0.05</span><span>0.10</span><span>0.15</span><span>0.20</span><span>0.25</span></div>
+
+      <div class="ctrl-label"><span>Thermostat Setpoint:</span><span id="f-set-val">188 &deg;C</span></div>
+      <input type="range" id="f-set" min="170" max="220" step="1" value="188">
+      <div class="ticks"><span>170</span><span>185</span><span>195</span><span>210</span><span>220</span></div>
+
+      <div class="ctrl-label"><span>Hold Power:</span><span id="f-hold-val">200 W</span></div>
+      <input type="range" id="f-hold" min="50" max="450" step="5" value="200">
+      <div class="ticks"><span>50</span><span>150</span><span>250</span><span>350</span><span>450</span></div>
+
+      <div class="ctrl-label"><span>Room Temperature:</span><span id="f-amb-val">25 &deg;C</span></div>
+      <input type="range" id="f-amb" min="5" max="40" step="1" value="25">
+      <div class="ticks"><span>5</span><span>15</span><span>25</span><span>35</span><span>40</span></div>
+
+      <div class="divider"></div>
+      <div class="ctrl-row">
+        <span style="font-weight:700; color:var(--blue);">Air Circulation:</span>
+        <div class="switch-wrap">OFF <label class="switch blue-sw"><input type="checkbox" id="f-fan"><span class="slider-sw"></span></label> ON</div>
+      </div>
+      <div class="ctrl-label"><span>Fan Speed:</span><span id="f-fspd-val">60 %</span></div>
+      <input type="range" id="f-fspd" min="0" max="100" step="5" value="60">
+      <div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+
+      <div class="btn-grid">
+        <button class="btn btn-green" id="f-run">Run Live</button>
+        <button class="btn" id="f-pause" disabled>Pause</button>
+        <button class="btn btn-blue" id="f-instant">Instant Run</button>
+        <button class="btn" id="f-reset">Reset</button>
+        <button class="btn btn-red" id="f-saveA">Save as Case A</button>
+        <button class="btn btn-green" id="f-saveB">Save as Case B</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Popcorn Maker Animation</div>
+      <canvas id="f-anim" class="anim-canvas"></canvas>
+      <div id="f-stats" class="stats-bar">Ready in Free Play.</div>
+      <div id="f-notes" class="notes-box">Run a simulation to see summary stats and warnings.</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Live Plots</div>
+      <div class="plot-stack">
+        <canvas id="f-plot-temp" class="plot-canvas"></canvas>
+        <canvas id="f-plot-pop" class="plot-canvas"></canvas>
+        <canvas id="f-plot-energy" class="plot-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TAB 4: COMPARE CASES ==================== -->
+<section id="tab-compare" class="tab-panel">
+  <div class="compare-grid">
+    <div class="panel">
+      <div class="panel-title">Case A vs. Case B Summary</div>
+      <div class="preset-row">
+        <button class="btn btn-green" id="c-preset-therm">Stock 850 W (OFF) vs. Thermostat (ON)</button>
+        <button class="btn btn-blue" id="c-preset-fan">Fan OFF vs. Fan ON (60% Speed)</button>
+      </div>
+      <div id="c-lblA" class="case-lbl" style="color:var(--red);">Case A (Red):</div>
+      <div id="c-lblB" class="case-lbl" style="color:var(--green);">Case B (Green):</div>
+      <table class="score-tbl">
+        <thead><tr><th>Metric</th><th>Case A</th><th>Case B</th><th>Difference</th></tr></thead>
+        <tbody id="c-tbl-body"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Temperature Comparison</div>
+      <canvas id="c-plot-temp" class="compare-plot"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Popped vs. Burnt Comparison</div>
+      <canvas id="c-plot-pop" class="compare-plot"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Total Power &amp; Chamber Pressure</div>
+      <canvas id="c-plot-pow" class="compare-plot"></canvas>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// =========================================================================
+// 1. THERMODYNAMIC ENGINE (Exact JS Port of Updated popcornModel.m)
+// =========================================================================
+function defaultParameters() {
+  return {
+    fanOn: false,
+    fanSpeed: 60,
+    fanMaxPower: 30,
+    fanEnhancement: 0.5,
+    Q_heater: 850,
+    m_kernel: 0.10,
+    T_amb: 25,
+    T_init: 25,
+    P_init: 101.325,
+    thermostatOn: true,
+    T_set: 188,
+    Q_hold: 200,
+    T_band: 3,
+    t_end: 240,
+    dt: 0.25,
+    V_chamber: 0.00568,
+    R_air: 287,
+    cv_air: 717,
+    m_plate: 0.22,
+    c_plate: 900,
+    c_kernel: 2000,
+    hA_ref: 14.0,
+    UA_loss: 1.15,
+    h_pop: 140000,
+    T_pop_start: 174,
+    T_burn: 210,
+    k_pop: 0.14,
+    k_burn: 0.035
+  };
+}
+
+function popRate(Tk, fp, p) {
+  if (Tk <= (p.T_pop_start - 4) || fp >= 1) return 0;
+  const act = 1 / (1 + Math.exp(-0.45 * (Tk - (p.T_pop_start + 5))));
+  return p.k_pop * act * (1 - fp);
+}
+
+function burnRate(Tk, Ta, fb, p) {
+  if (fb >= 1) return 0;
+  const drive = Math.max(0, Tk - p.T_burn) + 0.35 * Math.max(0, Ta - (p.T_burn + 15));
+  if (drive <= 0) return 0;
+  return p.k_burn * (drive / (drive + 18)) * (1 - fb);
+}
+
+function heaterControl(T_air, holding, p) {
+  if (p.thermostatOn) {
+    if (!holding && T_air >= p.T_set) holding = true;
+    else if (holding && T_air <= (p.T_set - p.T_band)) holding = false;
+    return holding ? [p.Q_hold, 2, holding] : [p.Q_heater, 1, holding];
+  }
+  return [p.Q_heater, 0, false];
+}
+
+function getDerivatives(y, Q_in, C1, C2, hA_ak, p) {
+  const Ta = y[0], Tk = y[1];
+  const fp = Math.min(Math.max(y[2], 0), 1);
+  const fb = Math.min(Math.max(y[3], 0), 1);
+  const Q_loss = p.UA_loss * (Ta - p.T_amb);
+  const Q_ak = hA_ak * (Ta - Tk);
+  const df_pop = popRate(Tk, fp, p);
+  const Q_pop = p.m_kernel * p.h_pop * df_pop;
+  const df_brn = burnRate(Tk, Ta, fb, p);
+  const dTa = (Q_in + p.fanPower - Q_ak - Q_loss) / C1;
+  const dTk = (Q_ak - Q_pop) / C2;
+  return [dTa, dTk, df_pop, df_brn, Q_in + p.fanPower, Q_loss, Q_pop];
+}
+
+function rk4Step(y, dt, Q_cmd, C1, C2, hA_ak, p) {
+  const k1 = getDerivatives(y, Q_cmd, C1, C2, hA_ak, p);
+  const y2 = y.map((v, j) => v + 0.5 * dt * k1[j]);
+  const k2 = getDerivatives(y2, Q_cmd, C1, C2, hA_ak, p);
+  const y3 = y.map((v, j) => v + 0.5 * dt * k2[j]);
+  const k3 = getDerivatives(y3, Q_cmd, C1, C2, hA_ak, p);
+  const y4 = y.map((v, j) => v + dt * k3[j]);
+  const k4 = getDerivatives(y4, Q_cmd, C1, C2, hA_ak, p);
+  return y.map((v, j) => v + (dt / 6) * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+}
+
+function popcornModel(overrides = {}) {
+  const p = Object.assign(defaultParameters(), overrides);
+  const S = (p.fanOn ? 1 : 0) * (p.fanSpeed / 100);
+  p.fanPower = p.fanMaxPower * S * S * S;
+
+  const T0_K = p.T_init + 273.15;
+  const m_air = (p.P_init * 1000 * p.V_chamber) / (p.R_air * T0_K);
+  const C_air_plate = m_air * p.cv_air + p.m_plate * p.c_plate;
+  const C_kernel = p.m_kernel * p.c_kernel;
+  const hA_ak = p.hA_ref * Math.pow(p.m_kernel / 0.10, 2 / 3) * (1 + p.fanEnhancement * S);
+
+  const dt = p.dt;
+  const N = Math.max(2, Math.round(p.t_end / dt) + 1);
+  const t = new Array(N);
+  const T_air = new Array(N), T_kernel = new Array(N), P_kPa = new Array(N);
+  const Q_in = new Array(N), P_total = new Array(N), Q_loss = new Array(N), Q_pop = new Array(N);
+  const f_pop = new Array(N), f_burn = new Array(N), mode = new Array(N);
+  const E_in = new Array(N), E_loss = new Array(N), E_pop = new Array(N);
+
+  let y = [p.T_init, p.T_init, 0, 0, 0, 0, 0];
+  let holding = false;
+
+  t[0] = 0; T_air[0] = y[0]; T_kernel[0] = y[1]; P_kPa[0] = p.P_init;
+  Q_in[0] = p.Q_heater; P_total[0] = p.Q_heater + p.fanPower;
+  Q_loss[0] = p.UA_loss * (y[0] - p.T_amb); Q_pop[0] = 0;
+  f_pop[0] = 0; f_burn[0] = 0; mode[0] = p.thermostatOn ? 1 : 0;
+  E_in[0] = 0; E_loss[0] = 0; E_pop[0] = 0;
+
+  for (let i = 0; i < N - 1; i++) {
+    const [Q_cmd, st, nextHold] = heaterControl(y[0], holding, p);
+    holding = nextHold;
+    y = rk4Step(y, dt, Q_cmd, C_air_plate, C_kernel, hA_ak, p);
+    y[2] = Math.min(Math.max(y[2], 0), 1);
+    y[3] = Math.min(Math.max(y[3], 0), 1);
+
+    t[i + 1] = (i + 1) * dt;
+    T_air[i + 1] = y[0];
+    T_kernel[i + 1] = y[1];
+    f_pop[i + 1] = y[2];
+    f_burn[i + 1] = y[3];
+    E_in[i + 1] = y[4];
+    E_loss[i + 1] = y[5];
+    E_pop[i + 1] = y[6];
+    Q_in[i + 1] = Q_cmd;
+    P_total[i + 1] = Q_cmd + p.fanPower;
+    mode[i + 1] = st;
+    Q_loss[i + 1] = p.UA_loss * (y[0] - p.T_amb);
+    Q_pop[i + 1] = p.m_kernel * p.h_pop * popRate(y[1], y[2], p);
+    P_kPa[i + 1] = (m_air * p.R_air * (y[0] + 273.15) / p.V_chamber) / 1000;
+  }
+
+  const dU_air_plate = T_air.map(T => C_air_plate * (T - p.T_init));
+  const dU_kernel = T_kernel.map(T => C_kernel * (T - p.T_init));
+  const energy_err_pct = E_in.map((e, i) => {
+    const resJ = e - (dU_air_plate[i] + dU_kernel[i] + E_pop[i] + E_loss[i]);
+    return 100 * Math.abs(resJ) / Math.max(e, 1);
+  });
+  const popped_pct = f_pop.map(v => 100 * v);
+  const burnt_pct = f_burn.map(v => 100 * v);
+  const idx95 = popped_pct.findIndex(v => v >= 95);
+  const time_to_95 = idx95 >= 0 ? t[idx95] : NaN;
+  const useful_J = Math.max(dU_kernel[N - 1], 0) + E_pop[N - 1];
+  const efficiency_pct = 100 * useful_J / Math.max(E_in[N - 1], 1);
+
+  return {
+    params: p, t, T_air, T_kernel, P_kPa, Q_in, P_total, Q_loss, Q_pop,
+    popped_pct, burnt_pct, mode, dU_air_plate, dU_kernel, E_in, E_loss, E_pop,
+    energy_err_pct,
+    max_err_pct: Math.max(...energy_err_pct),
+    final_popped: popped_pct[N - 1],
+    final_burnt: burnt_pct[N - 1],
+    peak_T_air: Math.max(...T_air),
+    peak_T_kernel: Math.max(...T_kernel),
+    max_lag: Math.max(...T_air.map((Ta, i) => Ta - T_kernel[i])),
+    peak_P: Math.max(...P_kPa),
+    total_energy_kJ: E_in[N - 1] / 1000,
+    efficiency_pct,
+    time_to_95
+  };
+}
+
+// =========================================================================
+// 2. DORM PARTY CHALLENGES & GRADING (Exact Port of dormChallenges.m)
+// =========================================================================
+const CHALLENGES = [
+  {
+    id: 1,
+    name: "1. Dorm Movie Night",
+    theme: "movie",
+    desc: "Your roommates want popcorn for movie night, but the regular 850 W Dash popper has no thermostat and keeps burning everything past 210 C. Turn on the thermostat and dial in a safe setpoint!",
+    hint: "Turn the thermostat ON and keep the setpoint near 185-190 C with ~200 W hold power.",
+    m_kernel: 0.10, T_amb: 25,
+    start: { Q_heater: 850, thermostatOn: false, T_set: 188, Q_hold: 200, fanOn: false, fanSpeed: 60 },
+    targets: { minPop: 95, maxBurn: 1.0, maxTime: 210, maxEnergy: 150, maxTemp: 208, maxP: 175 }
+  },
+  {
+    id: 2,
+    name: "2. Late-Night Study Snack (Eco Mode)",
+    theme: "study",
+    desc: "Make a standard 0.10 kg batch for your study group while using less than 122 kJ of electricity (the stock popper wastes 204 kJ!). Keep it unburnt and at least 95% popped.",
+    hint: "Lower the thermostat setpoint to ~185-188 C and reduce hold power to ~180-200 W.",
+    m_kernel: 0.10, T_amb: 25,
+    start: { Q_heater: 850, thermostatOn: true, T_set: 198, Q_hold: 300, fanOn: false, fanSpeed: 60 },
+    targets: { minPop: 95, maxBurn: 0.5, maxTime: 225, maxEnergy: 122, maxTemp: 202, maxP: 165 }
+  },
+  {
+    id: 3,
+    name: "3. Game Night (Big Batch)",
+    theme: "gamenight",
+    desc: "A bunch of friends came over for game night and you loaded 0.20 kg of kernels. Because the larger mass takes more heat to warm up, tune your heater, thermostat, or hot-air fan to reach 95% popped under 195 s without burning.",
+    hint: "Raise heater power (~1050-1150 W), set thermostat around 190-193 C, and try turning on Air Circulation at 60% speed to reduce thermal lag!",
+    m_kernel: 0.20, T_amb: 25,
+    start: { Q_heater: 850, thermostatOn: true, T_set: 180, Q_hold: 150, fanOn: false, fanSpeed: 60 },
+    targets: { minPop: 95, maxBurn: 1.0, maxTime: 195, maxEnergy: 180, maxTemp: 208, maxP: 172 }
+  },
+  {
+    id: 4,
+    name: "4. Chilly Rooftop / Balcony Party",
+    theme: "balcony",
+    desc: "It is only 10 C outside, so heat leaks out of the chamber much faster! Adjust your heater, hold wattage, or fan so the kernels do not stall below 180 C and still finish popping under 190 s.",
+    hint: "Cold air increases heat loss to the room. Increase heater power (~1000 W) and hold power (~220 W), or enable the hot-air fan at 60%.",
+    m_kernel: 0.12, T_amb: 10,
+    start: { Q_heater: 750, thermostatOn: true, T_set: 182, Q_hold: 140, fanOn: false, fanSpeed: 60 },
+    targets: { minPop: 95, maxBurn: 1.0, maxTime: 190, maxEnergy: 165, maxTemp: 208, maxP: 172 }
+  }
+];
+
+function gradeChallenge(res, ch) {
+  const tgt = ch.targets;
+  const base = popcornModel(Object.assign({}, res.params, { thermostatOn: false }));
+  const savedPct = 100 * (base.total_energy_kJ - res.total_energy_kJ) / Math.max(base.total_energy_kJ, 1);
+
+  const okPop = res.final_popped >= tgt.minPop;
+  const okBurn = res.final_burnt <= tgt.maxBurn;
+  const okTime = !isNaN(res.time_to_95) && res.time_to_95 <= tgt.maxTime;
+  const okEnergy = res.total_energy_kJ <= tgt.maxEnergy;
+  const okTemp = res.peak_T_kernel <= tgt.maxTemp;
+  const okPress = res.peak_P <= tgt.maxP;
+  const okErr = res.max_err_pct < 0.5;
+  const passed = okPop && okBurn && okTime && okEnergy && okTemp && okPress && okErr;
+
+  const tStr = isNaN(res.time_to_95) ? "Did not hit 95%" : `${res.time_to_95.toFixed(1)} s`;
+  const rows = [
+    ["Popped Kernels", `${res.final_popped.toFixed(1)} %`, `>= ${tgt.minPop} %`, okPop],
+    ["Burnt Kernels", `${res.final_burnt.toFixed(1)} %`, `<= ${tgt.maxBurn.toFixed(1)} %`, okBurn],
+    ["Time to 95% Popped", tStr, `<= ${tgt.maxTime} s`, okTime],
+    ["Energy Used", `${res.total_energy_kJ.toFixed(1)} kJ`, `<= ${tgt.maxEnergy} kJ`, okEnergy],
+    ["Peak Kernel Temp", `${res.peak_T_kernel.toFixed(1)} C`, `<= ${tgt.maxTemp} C`, okTemp],
+    ["Peak Pressure", `${res.peak_P.toFixed(1)} kPa`, `<= ${tgt.maxP} kPa`, okPress],
+    ["Energy Balance Err", `${res.max_err_pct.toFixed(4)} %`, `< 0.50 %`, okErr]
+  ];
+
+  const notes = [];
+  if (!res.params.thermostatOn) notes.push("Thermostat is OFF, so the constant heater pushed temperature past 210 C and burnt the batch.");
+  if (!okBurn || !okTemp) notes.push(`Kernels got too hot (peak ${res.peak_T_kernel.toFixed(1)} C). Try lowering the thermostat setpoint or hold power.`);
+  if (!okPop) notes.push(`Only ${res.final_popped.toFixed(1)}% popped. Raise the setpoint into 185-192 C or increase hold power.`);
+  if (!okTime && okPop) notes.push(`Too slow (${tStr}). Increase heater power or enable Air Circulation to speed up popping.`);
+  if (!okEnergy) notes.push(`Used ${res.total_energy_kJ.toFixed(1)} kJ (limit ${tgt.maxEnergy} kJ). Lower setpoint slightly and turn down hold power.`);
+  if (passed) notes.push(`Nice job! You hit every target and saved ${savedPct.toFixed(1)}% energy compared to running without a thermostat (${res.total_energy_kJ.toFixed(1)} kJ vs ${base.total_energy_kJ.toFixed(1)} kJ).`);
+
+  return { passed, rows, notes };
+}
+
+// =========================================================================
+// 3. 3D-STYLED POPCORN MAKER CANVAS ANIMATION
+// =========================================================================
+function createKernelSet(n = 60) {
+  let seed = 42;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const ks = [];
+  for (let i = 0; i < n; i++) {
+    const bx = 0.28 + 0.44 * rand();
+    const by = 0.655 + 0.048 * rand();
+    const dx = Math.abs(bx - 0.50);
+    const domeTop = 0.66 - 0.30 * Math.sqrt(Math.max(0.08, 1 - Math.pow(dx / 0.26, 2)));
+    const popY = Math.max(domeTop + 0.04, 0.46 + 0.17 * rand());
+    ks.push({ bx, by, popY, phase: 2 * Math.PI * rand(), rScale: 0.8 + 0.4 * rand() });
+  }
+  const perm = () => {
+    const a = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  return { ks, popOrder: perm(), burnOrder: perm() };
+}
+const KERNELS = createKernelSet(60);
+
+function setupHiDPI(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(100, Math.round(rect.width));
+  const h = Math.max(100, Math.round(rect.height));
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function drawPopperScene(canvas, frame, theme = "movie", title = "Dorm Movie Night") {
+  const { ctx, w, h } = setupHiDPI(canvas);
+  ctx.clearRect(0, 0, w, h);
+
+  // Room backdrop by theme
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, h * 0.78);
+  if (theme === "movie") { bgGrad.addColorStop(0, "#383566"); bgGrad.addColorStop(1, "#4f4a82"); }
+  else if (theme === "study") { bgGrad.addColorStop(0, "#24344c"); bgGrad.addColorStop(1, "#3b5272"); }
+  else if (theme === "gamenight") { bgGrad.addColorStop(0, "#4c2c58"); bgGrad.addColorStop(1, "#6f3c68"); }
+  else if (theme === "balcony") { bgGrad.addColorStop(0, "#152845"); bgGrad.addColorStop(1, "#2b4d78"); }
+  else { bgGrad.addColorStop(0, "#dce6f2"); bgGrad.addColorStop(1, "#edf2f8"); }
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle scene details (fairy lights / TV / stars)
+  if (theme === "movie" || theme === "gamenight") {
+    ctx.strokeStyle = "rgba(255,240,180,0.5)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 26); ctx.quadraticCurveTo(w * 0.25, 44, w * 0.5, 22);
+    ctx.quadraticCurveTo(w * 0.75, 44, w, 26); ctx.stroke();
+    for (let i = 1; i <= 11; i++) {
+      const lx = (w / 12) * i;
+      const ly = 28 + Math.sin(i * 1.1) * 8;
+      ctx.fillStyle = i % 2 === 0 ? "#ffe382" : "#ffbb55";
+      ctx.beginPath(); ctx.arc(lx, ly, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    if (theme === "movie") {
+      // Dorm TV in background
+      ctx.fillStyle = "#5f6778";
+      ctx.fillRect(w * 0.08, h * 0.31, w * 0.25, h * 0.19);
+      ctx.fillStyle = "#7a8294";
+      ctx.fillRect(w * 0.095, h * 0.325, w * 0.22, h * 0.155);
+      ctx.fillStyle = "#d12229";
+      ctx.font = "bold 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("N", w * 0.205, h * 0.43);
+      ctx.fillStyle = "#d9c298";
+      ctx.fillRect(w * 0.05, h * 0.515, w * 0.31, 6);
+    }
+  } else if (theme === "balcony") {
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 73) % 95) * w / 100 + 8;
+      const sy = ((i * 41) % 45) * h / 100 + 8;
+      ctx.beginPath(); ctx.arc(sx, sy, 1.3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Wooden table surface
+  const tblGrad = ctx.createLinearGradient(0, h * 0.77, 0, h);
+  tblGrad.addColorStop(0, "#b88a56"); tblGrad.addColorStop(1, "#8d6338");
+  ctx.fillStyle = tblGrad;
+  ctx.fillRect(0, h * 0.77, w, h * 0.23);
+
+  // Table shadow under popper
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h * 0.875, w * 0.32, h * 0.04, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const Ta = frame.T_air, Tk = frame.T_kernel, P = frame.P_kPa;
+  const Qin = frame.Q_in, pop = frame.popped_pct, burn = frame.burnt_pct;
+  const tNow = frame.t, fanOn = frame.fanOn, fanSpeed = frame.fanSpeed;
+
+  // Dome geometry
+  const cx = w * 0.5, baseY = h * 0.695;
+  const rx = w * 0.285, ry = h * 0.36;
+
+  // Air tint inside dome
+  const fT = Math.min(Math.max((Ta - 25) / 185, 0), 1);
+  let airRGB = [180, 218, 250];
+  if (Ta < 180) {
+    airRGB = [
+      Math.round(180 * (1 - fT) + 255 * fT),
+      Math.round(218 * (1 - fT) + 188 * fT),
+      Math.round(250 * (1 - fT) + 100 * fT)
+    ];
+  } else if (Ta <= 210) {
+    const f2 = (Ta - 180) / 30;
+    airRGB = [255, Math.round(188 * (1 - f2) + 125 * f2), Math.round(100 * (1 - f2) + 65 * f2)];
+  } else {
+    airRGB = [225, 62, 50];
+  }
+
+  // Draw glass dome fill
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY, rx, ry, 0, Math.PI, 0, false);
+  ctx.closePath();
+  const domeGrad = ctx.createRadialGradient(cx - rx * 0.25, baseY - ry * 0.55, 10, cx, baseY - ry * 0.2, rx * 1.1);
+  domeGrad.addColorStop(0, `rgba(${airRGB[0]},${airRGB[1]},${airRGB[2]},${0.28 + 0.25 * fT})`);
+  domeGrad.addColorStop(1, `rgba(${airRGB[0]},${airRGB[1]},${airRGB[2]},${0.45 + 0.30 * fT})`);
+  ctx.fillStyle = domeGrad;
+  ctx.fill();
+  ctx.clip();
+
+  // Rising convection / swirling hot-air waves
+  const wAlpha = Math.min(Math.max((Ta - 45) / 145, 0), 0.78);
+  if (wAlpha > 0.04) {
+    ctx.strokeStyle = Ta > 210 ? `rgba(215,35,30,${wAlpha})` : (fanOn ? `rgba(90,195,255,${Math.max(0.45, wAlpha)})` : `rgba(245,125,35,${wAlpha})`);
+    ctx.lineWidth = fanOn ? 2.2 : 1.7;
+    for (let j = -1; j <= 1; j++) {
+      ctx.beginPath();
+      const x0 = cx + j * rx * 0.48;
+      for (let s = 0; s <= 16; s++) {
+        const yy = baseY - 12 - (s / 16) * ry * 0.74;
+        const ampW = fanOn ? 14 : 6;
+        const xx = x0 + ampW * Math.sin(s * 0.55 - tNow * (fanOn ? 6.5 : 3.5) + j * 1.6);
+        if (s === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    }
+  }
+
+  // Glowing heating plate ellipse inside base
+  const glow = Math.min(Math.max(Qin / 1000, 0), 1);
+  ctx.fillStyle = `rgb(${Math.round(125 + 120 * glow)}, ${Math.round(92 + 30 * (1 - glow))}, ${Math.round(55 * (1 - glow))})`;
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY, rx * 0.94, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Kernels (unpopped / popped / burnt)
+  const nK = KERNELS.ks.length;
+  const nPop = Math.min(nK, Math.round(nK * pop / 100));
+  const nBurn = Math.min(nK, Math.round(nK * burn / 100));
+  const isPop = new Array(nK).fill(false);
+  const isBurn = new Array(nK).fill(false);
+  for (let i = 0; i < nPop; i++) isPop[KERNELS.popOrder[i]] = true;
+  for (let i = 0; i < nBurn; i++) isBurn[KERNELS.burnOrder[i]] = true;
+
+  for (let i = 0; i < nK; i++) {
+    const k = KERNELS.ks[i];
+    let kx, ky;
+    if (fanOn && fanSpeed > 0) {
+      const spd = 1.4 + 3.0 * (fanSpeed / 100);
+      const ang = spd * tNow + k.phase;
+      const rad = rx * (0.18 + 0.65 * ((k.phase % 1)));
+      kx = cx + rad * Math.cos(ang);
+      ky = baseY - 22 - (ry * (0.14 + 0.35 * (fanSpeed / 100))) * (0.5 + 0.5 * Math.sin(ang + k.phase));
+    } else {
+      const amp = 2 + 8 * Math.min(Math.max((Tk - 80) / 120, 0), 1);
+      kx = k.bx * w + amp * Math.sin(4.2 * tNow + k.phase);
+      ky = k.by * h - 0.5 * amp * Math.abs(Math.cos(5.0 * tNow + k.phase));
+    }
+    if (isPop[i]) {
+      ky = Math.min(ky, k.popY * h - 5 * Math.abs(Math.sin(3.4 * tNow + k.phase)));
+    }
+    kx = Math.min(Math.max(kx, cx - rx * 0.84), cx + rx * 0.84);
+    ky = Math.min(Math.max(ky, baseY - ry * 0.84), baseY + 4);
+
+    if (isBurn[i]) {
+      ctx.fillStyle = "#3a2515";
+      ctx.strokeStyle = "#1a0f08";
+      ctx.beginPath(); ctx.arc(kx, ky, 6.2 * k.rScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (isPop[i]) {
+      ctx.fillStyle = "#fff8dc";
+      ctx.strokeStyle = "#d9bc66";
+      ctx.beginPath(); ctx.arc(kx, ky, 6.8 * k.rScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#eab322";
+      ctx.strokeStyle = "#8a5a08";
+      ctx.beginPath(); ctx.arc(kx, ky, 3.8 * k.rScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  // Smoke puffs if burning
+  if (burn > 1.0) {
+    for (let s = 0; s < 4; s++) {
+      const sx = cx + (s - 1.5) * 14 + 7 * Math.sin(2.2 * tNow + s * 1.4);
+      const sy = baseY - ry * 0.35 - s * 16 - 5 * Math.cos(1.9 * tNow + s);
+      ctx.fillStyle = `rgba(55, 52, 56, ${0.42 - s * 0.06})`;
+      ctx.beginPath(); ctx.arc(sx, sy, 14 + s * 3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // Glass dome outline + specular shine
+  ctx.strokeStyle = "rgba(220,235,250,0.75)";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY, rx, ry, 0, Math.PI, 0, false);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255,255,255,0.65)";
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(cx - rx * 0.08, baseY, rx * 0.80, ry * 0.84, 0, Math.PI * 1.12, Math.PI * 1.38, false);
+  ctx.stroke();
+
+  // Top vent cap
+  ctx.fillStyle = "#2b303a";
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY - ry + 2, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Red Dash Base + handles
+  ctx.fillStyle = "#272b33";
+  ctx.fillRect(cx - rx - 16, baseY + 14, 18, 10);
+  ctx.fillRect(cx + rx - 2, baseY + 14, 18, 10);
+
+  const baseGrad = ctx.createLinearGradient(cx - rx, baseY, cx + rx, baseY);
+  baseGrad.addColorStop(0, "#9e1c20"); baseGrad.addColorStop(0.5, "#d62a2e"); baseGrad.addColorStop(1, "#8c1518");
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - rx - 4, baseY);
+  ctx.lineTo(cx + rx + 4, baseY);
+  ctx.lineTo(cx + rx * 0.88, baseY + 52);
+  ctx.quadraticCurveTo(cx, baseY + 62, cx - rx * 0.88, baseY + 52);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#5c0d10"; ctx.lineWidth = 1.6; ctx.stroke();
+
+  // Front thermostat digital panel
+  const px = cx - 64, py = baseY + 15, pw = 104, ph = 30;
+  ctx.fillStyle = "#161b24";
+  ctx.strokeStyle = "#cfd6e0";
+  ctx.lineWidth = 1;
+  ctx.fillRect(px, py, pw, ph);
+  ctx.strokeRect(px, py, pw, ph);
+
+  let ledCol = "#e03838", modeTxt = "Thermostat: OFF", powTxt = `Heater: ${Qin.toFixed(0)} W`;
+  if (frame.mode === 1) { ledCol = "#ff9f1c"; modeTxt = "Therm: Heating"; powTxt = `${Qin.toFixed(0)} W | Set ${frame.T_set.toFixed(0)} C`; }
+  else if (frame.mode === 2) { ledCol = "#2fd16b"; modeTxt = "Therm: Holding"; powTxt = `Hold ${Qin.toFixed(0)} W | ${frame.T_set.toFixed(0)} C`; }
+
+  ctx.fillStyle = ledCol;
+  ctx.beginPath(); ctx.arc(px + 9, py + 10, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 9.5px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText(modeTxt, px + 17, py + 13);
+  ctx.fillStyle = "#bfd9ff"; ctx.font = "9px sans-serif";
+  ctx.fillText(powTxt, px + 8, py + 25);
+
+  // Fan badge on right side of base (spinning blades when fan ON)
+  const fx = cx + 62, fy = baseY + 26;
+  ctx.fillStyle = "#172030";
+  ctx.strokeStyle = fanOn ? "#58c4ff" : "#5e7594";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(fx, fy, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.save();
+  ctx.translate(fx, fy);
+  ctx.rotate(fanOn ? tNow * (2 + 6 * fanSpeed / 100) : 0);
+  ctx.fillStyle = fanOn ? "#58c4ff" : "#6c87a8";
+  for (let b = 0; b < 4; b++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath(); ctx.ellipse(0, -5, 2.3, 5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 8.5px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(`Fan ${fanOn ? fanSpeed : 0}%`, fx, fy + 22);
+
+  // Top title + status banner + clean readout box (no broken underscores!)
+  const lightTheme = (theme === "free");
+  ctx.fillStyle = lightTheme ? "#1f2b3d" : "#ffffff";
+  ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(title, cx, 18);
+
+  let banText, banBg, banFg;
+  if (Tk >= 210 || burn > 1.0) {
+    banText = `WARNING: Burning! (${burn.toFixed(1)}% burnt)`;
+    banBg = "#cf2626"; banFg = "#ffffff";
+  } else if (Tk >= 180 && Tk <= 200) {
+    banText = `Ideal Popping Zone (t = ${tNow.toFixed(0)} s | ${pop.toFixed(0)}% popped)`;
+    banBg = "#d5f5e0"; banFg = "#0d592b";
+  } else {
+    banText = `Heating Up (t = ${tNow.toFixed(0)} s | Q_in = ${Qin.toFixed(0)} W)`;
+    banBg = "#e4eefb"; banFg = "#1c3b68";
+  }
+  ctx.fillStyle = banBg;
+  ctx.fillRect(cx - 118, 25, 236, 20);
+  ctx.fillStyle = banFg; ctx.font = "bold 11px sans-serif";
+  ctx.fillText(banText, cx, 39);
+
+  // Clean telemetry readout box
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.fillRect(cx - 110, 49, 220, 31);
+  ctx.fillStyle = "#192231"; ctx.font = "bold 10px sans-serif";
+  ctx.fillText(`T_air: ${Ta.toFixed(1)} C  |  T_kernel: ${Tk.toFixed(1)} C`, cx, 61);
+  ctx.fillText(`P: ${P.toFixed(1)} kPa  |  Popped: ${pop.toFixed(0)}%`, cx, 74);
+  ctx.fillStyle = lightTheme ? "#3b485c" : "#e3eaf5";
+  ctx.font = "bold 9.5px sans-serif";
+  ctx.fillText("Closed Chamber (Constant Volume)", cx, 93);
+}
+
+// =========================================================================
+// 4. CLEAN NATIVE CANVAS PLOTTING (Mirrors plotResults.m)
+// =========================================================================
+function drawAxesFrame(ctx, w, h, pad, title, xLabel, yLabel, xMin, xMax, yMin, yMax, yLabelR = null, yMinR = 0, yMaxR = 100) {
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
+
+  // Gridlines
+  ctx.strokeStyle = "#e6ebf2"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const yy = pad.t + (ph * i) / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(pad.l + pw, yy); ctx.stroke();
+    const val = yMax - ((yMax - yMin) * i) / 4;
+    ctx.fillStyle = "#485466"; ctx.font = "10px sans-serif"; ctx.textAlign = "right";
+    ctx.fillText(val.toFixed(0), pad.l - 5, yy + 3.5);
+    if (yLabelR) {
+      const valR = yMaxR - ((yMaxR - yMinR) * i) / 4;
+      ctx.fillStyle = "#6c3696"; ctx.textAlign = "left";
+      ctx.fillText(valR.toFixed(0), pad.l + pw + 5, yy + 3.5);
+    }
+  }
+  for (let i = 0; i <= 4; i++) {
+    const xx = pad.l + (pw * i) / 4;
+    ctx.beginPath(); ctx.moveTo(xx, pad.t); ctx.lineTo(xx, pad.t + ph); ctx.stroke();
+    const val = xMin + ((xMax - xMin) * i) / 4;
+    ctx.fillStyle = "#485466"; ctx.font = "10px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(val.toFixed(0), xx, pad.t + ph + 13);
+  }
+
+  ctx.strokeStyle = "#95a1b2"; ctx.lineWidth = 1;
+  ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+  // Title & Labels
+  ctx.fillStyle = "#1c2533"; ctx.font = "bold 11.5px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(title, pad.l + pw / 2, 14);
+  ctx.fillStyle = "#364152"; ctx.font = "10.5px sans-serif";
+  ctx.fillText(xLabel, pad.l + pw / 2, h - 4);
+
+  ctx.save();
+  ctx.translate(12, pad.t + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(yLabel, 0, 0);
+  ctx.restore();
+
+  if (yLabelR) {
+    ctx.save();
+    ctx.translate(w - 10, pad.t + ph / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = "#6c3696";
+    ctx.fillText(yLabelR, 0, 0);
+    ctx.restore();
+  }
+  return {
+    xMap: x => pad.l + ((x - xMin) / (xMax - xMin)) * pw,
+    yMap: y => pad.t + ph - ((y - yMin) / (yMax - yMin)) * ph,
+    yMapR: y => pad.t + ph - ((y - yMinR) / (yMaxR - yMinR)) * ph,
+    pw, ph
+  };
+}
+
+function drawSeries(ctx, xs, ys, kEnd, xMap, yMap, color, width = 2, dash = []) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+  ctx.beginPath();
+  for (let i = 0; i <= kEnd; i++) {
+    const px = xMap(xs[i]), py = yMap(ys[i]);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLegend(ctx, x, y, items) {
+  const lh = 13, w = 136, h = items.length * lh + 8;
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.strokeStyle = "#d0d8e4"; ctx.lineWidth = 1;
+  ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+  items.forEach((it, idx) => {
+    const yy = y + 10 + idx * lh;
+    ctx.save();
+    if (it.box) {
+      ctx.fillStyle = it.color; ctx.fillRect(x + 6, yy - 5, 14, 8);
+    } else {
+      ctx.strokeStyle = it.color; ctx.lineWidth = 2; ctx.setLineDash(it.dash || []);
+      ctx.beginPath(); ctx.moveTo(x + 6, yy - 1); ctx.lineTo(x + 20, yy - 1); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = "#222b3a"; ctx.font = "9.5px sans-serif"; ctx.textAlign = "left";
+    ctx.fillText(it.label, x + 25, yy + 2.5);
+  });
+}
+
+function plotTemp(canvas, res, k) {
+  const { ctx, w, h } = setupHiDPI(canvas);
+  const tMax = res.t[res.t.length - 1];
+  let maxT = 240;
+  for (let i = 0; i <= k; i++) if (res.T_air[i] > maxT) maxT = res.T_air[i];
+  const yTop = Math.max(250, Math.ceil(maxT / 20) * 20 + 20);
+  const pad = { l: 44, r: 14, t: 22, b: 28 };
+  const { xMap, yMap, pw } = drawAxesFrame(ctx, w, h, pad, "Air & Kernel Temperature vs. Time", "Time [s]", "Temp [C]", 0, tMax, 0, yTop);
+
+  // Shaded zones
+  ctx.fillStyle = "rgba(180, 238, 195, 0.45)";
+  ctx.fillRect(pad.l, yMap(200), pw, yMap(180) - yMap(200));
+  ctx.fillStyle = "rgba(250, 195, 195, 0.45)";
+  ctx.fillRect(pad.l, yMap(yTop), pw, yMap(210) - yMap(yTop));
+
+  if (res.params.thermostatOn) {
+    ctx.save(); ctx.strokeStyle = "#1d8f46"; ctx.lineWidth = 1.3; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, yMap(res.params.T_set)); ctx.lineTo(pad.l + pw, yMap(res.params.T_set)); ctx.stroke();
+    ctx.restore();
+  }
+  drawSeries(ctx, res.t, res.T_air, k, xMap, yMap, "#d94724", 2.0);
+  drawSeries(ctx, res.t, res.T_kernel, k, xMap, yMap, "#1a6bc7", 2.2);
+
+  drawLegend(ctx, pad.l + 6, pad.t + 5, [
+    { box: true, color: "rgba(180,238,195,0.8)", label: "Popping (180-200 C)" },
+    { box: true, color: "rgba(250,195,195,0.8)", label: "Burn Zone (>210 C)" },
+    { color: "#d94724", label: "Air & Plate Temp" },
+    { color: "#1a6bc7", label: "Kernel Temp" }
+  ]);
+}
+
+function plotPopPress(canvas, res, k) {
+  const { ctx, w, h } = setupHiDPI(canvas);
+  const tMax = res.t[res.t.length - 1];
+  let maxP = 175;
+  for (let i = 0; i <= k; i++) if (res.P_kPa[i] > maxP) maxP = res.P_kPa[i];
+  const pTop = Math.max(185, Math.ceil(maxP / 10) * 10 + 10);
+  const pad = { l: 44, r: 46, t: 22, b: 28 };
+  const { xMap, yMap, yMapR } = drawAxesFrame(ctx, w, h, pad, "Popping Progress & Chamber Pressure", "Time [s]", "Popped / Burnt [%]", 0, tMax, 0, 105, "Pressure [kPa]", 95, pTop);
+
+  drawSeries(ctx, res.t, res.popped_pct, k, xMap, yMap, "#249e52", 2.2);
+  drawSeries(ctx, res.t, res.burnt_pct, k, xMap, yMap, "#c72828", 2.0);
+  drawSeries(ctx, res.t, res.P_kPa, k, xMap, yMapR, "#7538ad", 1.9, [5, 4]);
+
+  drawLegend(ctx, pad.l + 6, pad.t + 5, [
+    { color: "#249e52", label: "Popped [%]" },
+    { color: "#c72828", label: "Burnt [%]" },
+    { color: "#7538ad", dash: [5, 4], label: "Pressure [kPa]" }
+  ]);
+}
+
+function plotEnergy(canvas, res, k) {
+  const { ctx, w, h } = setupHiDPI(canvas);
+  const vals = [res.E_in[k], res.dU_air_plate[k], res.dU_kernel[k], res.E_pop[k], res.E_loss[k]].map(v => v / 1000);
+  const labels = ["Total In", "dU_air", "dU_kern", "E_pop", "E_loss"];
+  const cols = ["#337ad1", "#eb9433", "#38b36b", "#f2c72e", "#a64c52"];
+  const yMax = Math.max(vals[0] * 1.22, 12);
+  const pad = { l: 44, r: 14, t: 22, b: 28 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#e6ebf2"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const yy = pad.t + (ph * i) / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(pad.l + pw, yy); ctx.stroke();
+    ctx.fillStyle = "#485466"; ctx.font = "10px sans-serif"; ctx.textAlign = "right";
+    ctx.fillText((yMax * (4 - i) / 4).toFixed(0), pad.l - 5, yy + 3.5);
+  }
+  ctx.strokeStyle = "#95a1b2"; ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+  ctx.fillStyle = "#1c2533"; ctx.font = "bold 11.5px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(`First Law Energy Balance (Err: ${res.energy_err_pct[k].toFixed(4)}%)`, pad.l + pw / 2, 14);
+  ctx.save(); ctx.translate(12, pad.t + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = "#364152"; ctx.font = "10.5px sans-serif"; ctx.fillText("Energy [kJ]", 0, 0); ctx.restore();
+
+  const slot = pw / vals.length;
+  vals.forEach((v, i) => {
+    const bw = slot * 0.54;
+    const bx = pad.l + i * slot + (slot - bw) / 2;
+    const bh = Math.max(0, (v / yMax) * ph);
+    const by = pad.t + ph - bh;
+    ctx.fillStyle = cols[i];
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = "#1c2533"; ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(v.toFixed(1), bx + bw / 2, Math.max(pad.t + 10, by - 4));
+    ctx.fillStyle = "#333f52"; ctx.font = "10px sans-serif";
+    ctx.fillText(labels[i], bx + bw / 2, pad.t + ph + 14);
+  });
+}
+
+function plotCompareAll(a, b) {
+  const tMax = Math.max(a.t[a.t.length - 1], b.t[b.t.length - 1]);
+
+  // 1. Temperature Comparison
+  {
+    const { ctx, w, h } = setupHiDPI(document.getElementById("c-plot-temp"));
+    const yTop = Math.max(250, a.peak_T_air, b.peak_T_air) + 18;
+    const pad = { l: 46, r: 16, t: 22, b: 28 };
+    const { xMap, yMap, pw } = drawAxesFrame(ctx, w, h, pad, "Temperature Comparison", "Time [s]", "Temp [C]", 0, tMax, 0, yTop);
+    ctx.fillStyle = "rgba(180,238,195,0.42)"; ctx.fillRect(pad.l, yMap(200), pw, yMap(180) - yMap(200));
+    ctx.fillStyle = "rgba(250,195,195,0.42)"; ctx.fillRect(pad.l, yMap(yTop), pw, yMap(210) - yMap(yTop));
+    drawSeries(ctx, a.t, a.T_kernel, a.t.length - 1, xMap, yMap, "#d92929", 2.3);
+    drawSeries(ctx, a.t, a.T_air, a.t.length - 1, xMap, yMap, "#d92929", 1.5, [3, 3]);
+    drawSeries(ctx, b.t, b.T_kernel, b.t.length - 1, xMap, yMap, "#1a944d", 2.3);
+    drawSeries(ctx, b.t, b.T_air, b.t.length - 1, xMap, yMap, "#1a944d", 1.5, [3, 3]);
+    drawLegend(ctx, pad.l + 6, pad.t + 6, [
+      { color: "#d92929", label: "Case A (Kernel)" },
+      { color: "#d92929", dash: [3, 3], label: "Case A (Air)" },
+      { color: "#1a944d", label: "Case B (Kernel)" },
+      { color: "#1a944d", dash: [3, 3], label: "Case B (Air)" }
+    ]);
+  }
+  // 2. Popped & Burnt Comparison
+  {
+    const { ctx, w, h } = setupHiDPI(document.getElementById("c-plot-pop"));
+    const pad = { l: 46, r: 16, t: 22, b: 28 };
+    const { xMap, yMap } = drawAxesFrame(ctx, w, h, pad, "Popped vs. Burnt Comparison", "Time [s]", "Kernels [%]", 0, tMax, 0, 105);
+    drawSeries(ctx, a.t, a.popped_pct, a.t.length - 1, xMap, yMap, "#d92929", 2.2);
+    drawSeries(ctx, a.t, a.burnt_pct, a.t.length - 1, xMap, yMap, "#8c1414", 1.9, [5, 4]);
+    drawSeries(ctx, b.t, b.popped_pct, b.t.length - 1, xMap, yMap, "#1a944d", 2.2);
+    drawSeries(ctx, b.t, b.burnt_pct, b.t.length - 1, xMap, yMap, "#0d592e", 1.9, [5, 4]);
+    drawLegend(ctx, pad.l + 6, pad.t + 6, [
+      { color: "#d92929", label: "Case A Popped" },
+      { color: "#8c1414", dash: [5, 4], label: "Case A Burnt" },
+      { color: "#1a944d", label: "Case B Popped" },
+      { color: "#0d592e", dash: [5, 4], label: "Case B Burnt" }
+    ]);
+  }
+  // 3. Total Power & Pressure
+  {
+    const { ctx, w, h } = setupHiDPI(document.getElementById("c-plot-pow"));
+    const pPowTop = Math.max(...a.P_total, ...b.P_total) * 1.15;
+    const pPresTop = Math.max(a.peak_P, b.peak_P) + 15;
+    const pad = { l: 46, r: 48, t: 22, b: 28 };
+    const { xMap, yMap, yMapR } = drawAxesFrame(ctx, w, h, pad, "Total Power & Chamber Pressure", "Time [s]", "Power [W]", 0, tMax, 0, pPowTop, "Pressure [kPa]", 95, pPresTop);
+    drawSeries(ctx, a.t, a.P_total, a.t.length - 1, xMap, yMap, "#d92929", 1.9);
+    drawSeries(ctx, b.t, b.P_total, b.t.length - 1, xMap, yMap, "#1a944d", 2.1);
+    drawSeries(ctx, a.t, a.P_kPa, a.t.length - 1, xMap, yMapR, "#99268c", 1.7, [3, 3]);
+    drawSeries(ctx, b.t, b.P_kPa, b.t.length - 1, xMap, yMapR, "#3366cc", 1.7, [6, 3, 2, 3]);
+    drawLegend(ctx, pad.l + 6, pad.t + 6, [
+      { color: "#d92929", label: "Case A Power [W]" },
+      { color: "#1a944d", label: "Case B Power [W]" },
+      { color: "#99268c", dash: [3, 3], label: "Case A Press [kPa]" },
+      { color: "#3366cc", dash: [6, 3], label: "Case B Press [kPa]" }
+    ]);
+  }
+}
+
+// =========================================================================
+// 5. APP STATE & EVENT WIRING
+// =========================================================================
+const appState = {
+  curIdx: 0,
+  completed: [false, false, false, false],
+  gRes: null, gFrame: 0, gTimer: null, gPaused: false,
+  fRes: null, fFrame: 0, fTimer: null, fPaused: false,
+  caseA: null, caseAName: "",
+  caseB: null, caseBName: ""
+};
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = "none"; }, 3200);
+}
+
+function openTab(tabName) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabName));
+  // Redraw canvases cleanly after becoming visible
+  requestAnimationFrame(() => {
+    if (tabName === "game" && appState.gRes) drawGameFrame(appState.gFrame);
+    if (tabName === "free" && appState.fRes) drawFreeFrame(appState.fFrame);
+    if (tabName === "compare" && appState.caseA && appState.caseB) refreshCompare();
+  });
+}
+document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => openTab(b.dataset.tab)));
+
+// --- Game Tab ---
+function populateChallengeSelect() {
+  const sel = document.getElementById("g-level");
+  sel.innerHTML = "";
+  CHALLENGES.forEach((c, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = (appState.completed[i] ? "[Done] " : "") + c.name;
+    sel.appendChild(opt);
+  });
+  sel.value = appState.curIdx;
+  const done = appState.completed.filter(Boolean).length;
+  document.getElementById("menu-progress").textContent = `Dorm Party Challenges Completed: ${done} / ${CHALLENGES.length}`;
+}
+
+function syncGameEnables() {
+  const thOn = document.getElementById("g-therm").checked;
+  document.getElementById("g-set").disabled = !thOn;
+  document.getElementById("g-hold").disabled = !thOn;
+  document.getElementById("g-fspd").disabled = !document.getElementById("g-fan").checked;
+}
+
+function loadChallenge(idx) {
+  stopTimer("game");
+  appState.curIdx = idx;
+  const ch = CHALLENGES[idx];
+  document.getElementById("g-story").textContent = ch.desc;
+  document.getElementById("g-info").textContent = `Batch: ${ch.m_kernel.toFixed(2)} kg kernels  |  Room Temp: ${ch.T_amb} C`;
+  document.getElementById("g-therm").checked = ch.start.thermostatOn;
+  document.getElementById("g-pow").value = ch.start.Q_heater;
+  document.getElementById("g-set").value = ch.start.T_set;
+  document.getElementById("g-hold").value = ch.start.Q_hold;
+  document.getElementById("g-fan").checked = ch.start.fanOn;
+  document.getElementById("g-fspd").value = ch.start.fanSpeed;
+  updateGameLabels();
+  syncGameEnables();
+
+  const tgt = ch.targets;
+  const placeholder = [
+    ["Popped Kernels", "--", `>= ${tgt.minPop} %`, null],
+    ["Burnt Kernels", "--", `<= ${tgt.maxBurn.toFixed(1)} %`, null],
+    ["Time to 95% Popped", "--", `<= ${tgt.maxTime} s`, null],
+    ["Energy Used", "--", `<= ${tgt.maxEnergy} kJ`, null],
+    ["Peak Kernel Temp", "--", `<= ${tgt.maxTemp} C`, null],
+    ["Peak Pressure", "--", `<= ${tgt.maxP} kPa`, null],
+    ["Energy Balance Err", "--", `< 0.50 %`, null]
+  ];
+  renderScoreTable("g-score-body", placeholder);
+  const notes = document.getElementById("g-notes");
+  notes.className = "notes-box";
+  notes.textContent = "Adjust the thermostat, heater, or air circulation settings, then press Run Live or Instant Result.";
+
+  appState.gRes = popcornModel(getGameParams());
+  appState.gFrame = 0;
+  drawGameFrame(0);
+}
+
+function updateGameLabels() {
+  document.getElementById("g-pow-val").textContent = `${document.getElementById("g-pow").value} W`;
+  document.getElementById("g-set-val").textContent = `${document.getElementById("g-set").value} °C`;
+  document.getElementById("g-hold-val").textContent = `${document.getElementById("g-hold").value} W`;
+  document.getElementById("g-fspd-val").textContent = `${document.getElementById("g-fspd").value} %`;
+}
+
+function getGameParams() {
+  const ch = CHALLENGES[appState.curIdx];
+  return {
+    Q_heater: Number(document.getElementById("g-pow").value),
+    m_kernel: ch.m_kernel,
+    T_amb: ch.T_amb,
+    T_init: ch.T_amb,
+    thermostatOn: document.getElementById("g-therm").checked,
+    T_set: Number(document.getElementById("g-set").value),
+    Q_hold: Number(document.getElementById("g-hold").value),
+    fanOn: document.getElementById("g-fan").checked,
+    fanSpeed: Number(document.getElementById("g-fspd").value)
+  };
+}
+
+function renderScoreTable(tbodyId, rows) {
+  const tb = document.getElementById(tbodyId);
+  tb.innerHTML = rows.map(r => {
+    const cls = r[3] === true ? "status-pass" : (r[3] === false ? "status-fail" : "");
+    const st = r[3] === true ? "PASS" : (r[3] === false ? "FAIL" : "--");
+    return `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${cls}">${st}</td></tr>`;
+  }).join("");
+}
+
+function drawGameFrame(k) {
+  const r = appState.gRes;
+  const ch = CHALLENGES[appState.curIdx];
+  drawPopperScene(document.getElementById("g-anim"), {
+    t: r.t[k], T_air: r.T_air[k], T_kernel: r.T_kernel[k], P_kPa: r.P_kPa[k],
+    Q_in: r.Q_in[k], popped_pct: r.popped_pct[k], burnt_pct: r.burnt_pct[k],
+    mode: r.mode[k], T_set: r.params.T_set, fanOn: r.params.fanOn, fanSpeed: r.params.fanSpeed
+  }, ch.theme, ch.name.replace(/^\d+\.\s*/, ""));
+  document.getElementById("g-stats").textContent =
+    `t: ${r.t[k].toFixed(0)}s | T_air: ${r.T_air[k].toFixed(1)}C | T_k: ${r.T_kernel[k].toFixed(1)}C | P: ${r.P_kPa[k].toFixed(1)}kPa | Pop: ${r.popped_pct[k].toFixed(1)}% | E: ${(r.E_in[k] / 1000).toFixed(1)}kJ`;
+  plotTemp(document.getElementById("g-plot-temp"), r, k);
+  plotPopPress(document.getElementById("g-plot-pop"), r, k);
+  plotEnergy(document.getElementById("g-plot-energy"), r, k);
+}
+
+function runGame(instant) {
+  stopTimer("game");
+  appState.gRes = popcornModel(getGameParams());
+  appState.gPaused = false;
+  if (instant) {
+    appState.gFrame = appState.gRes.t.length - 1;
+    drawGameFrame(appState.gFrame);
+    finishGame();
+    return;
+  }
+  appState.gFrame = 0;
+  const pb = document.getElementById("g-pause");
+  pb.disabled = false; pb.textContent = "Pause";
+  const notes = document.getElementById("g-notes");
+  notes.className = "notes-box"; notes.textContent = "Running simulation...";
+
+  appState.gTimer = setInterval(() => {
+    if (appState.gPaused) return;
+    const spd = Number(document.getElementById("g-speed").value);
+    appState.gFrame = Math.min(appState.gRes.t.length - 1, appState.gFrame + Math.max(1, spd * 3));
+    drawGameFrame(appState.gFrame);
+    if (appState.gFrame >= appState.gRes.t.length - 1) {
+      stopTimer("game");
+      finishGame();
+    }
+  }, 55);
+}
+
+function finishGame() {
+  const ch = CHALLENGES[appState.curIdx];
+  const g = gradeChallenge(appState.gRes, ch);
+  renderScoreTable("g-score-body", g.rows);
+  const notes = document.getElementById("g-notes");
+  if (g.passed) {
+    appState.completed[appState.curIdx] = true;
+    populateChallengeSelect();
+    notes.className = "notes-box notes-pass";
+    notes.innerHTML = `<strong>CHALLENGE PASSED!</strong><br>${g.notes.join("<br>")}`;
+  } else {
+    notes.className = "notes-box notes-fail";
+    notes.innerHTML = `<strong>Not quite yet — check the FAIL rows above:</strong><br>${g.notes.join("<br>")}`;
+  }
+}
+
+// --- Free Play Tab ---
+function syncFreeEnables() {
+  const thOn = document.getElementById("f-therm").checked;
+  document.getElementById("f-set").disabled = !thOn;
+  document.getElementById("f-hold").disabled = !thOn;
+  document.getElementById("f-fspd").disabled = !document.getElementById("f-fan").checked;
+}
+
+function updateFreeLabels() {
+  document.getElementById("f-pow-val").textContent = `${document.getElementById("f-pow").value} W`;
+  document.getElementById("f-mass-val").textContent = `${Number(document.getElementById("f-mass").value).toFixed(2)} kg`;
+  document.getElementById("f-set-val").textContent = `${document.getElementById("f-set").value} °C`;
+  document.getElementById("f-hold-val").textContent = `${document.getElementById("f-hold").value} W`;
+  document.getElementById("f-amb-val").textContent = `${document.getElementById("f-amb").value} °C`;
+  document.getElementById("f-fspd-val").textContent = `${document.getElementById("f-fspd").value} %`;
+}
+
+function getFreeParams() {
+  const amb = Number(document.getElementById("f-amb").value);
+  return {
+    thermostatOn: document.getElementById("f-therm").checked,
+    Q_heater: Number(document.getElementById("f-pow").value),
+    m_kernel: Number(document.getElementById("f-mass").value),
+    T_set: Number(document.getElementById("f-set").value),
+    Q_hold: Number(document.getElementById("f-hold").value),
+    T_amb: amb, T_init: amb,
+    fanOn: document.getElementById("f-fan").checked,
+    fanSpeed: Number(document.getElementById("f-fspd").value)
+  };
+}
+
+function drawFreeFrame(k) {
+  const r = appState.fRes;
+  drawPopperScene(document.getElementById("f-anim"), {
+    t: r.t[k], T_air: r.T_air[k], T_kernel: r.T_kernel[k], P_kPa: r.P_kPa[k],
+    Q_in: r.Q_in[k], popped_pct: r.popped_pct[k], burnt_pct: r.burnt_pct[k],
+    mode: r.mode[k], T_set: r.params.T_set, fanOn: r.params.fanOn, fanSpeed: r.params.fanSpeed
+  }, "free", "Free-Play Virtual Lab");
+  document.getElementById("f-stats").textContent =
+    `t: ${r.t[k].toFixed(0)}s | T_air: ${r.T_air[k].toFixed(1)}C | T_k: ${r.T_kernel[k].toFixed(1)}C | P: ${r.P_kPa[k].toFixed(1)}kPa | Pop: ${r.popped_pct[k].toFixed(1)}% | E: ${(r.E_in[k] / 1000).toFixed(1)}kJ`;
+  plotTemp(document.getElementById("f-plot-temp"), r, k);
+  plotPopPress(document.getElementById("f-plot-pop"), r, k);
+  plotEnergy(document.getElementById("f-plot-energy"), r, k);
+}
+
+function runFree(instant) {
+  stopTimer("free");
+  appState.fRes = popcornModel(getFreeParams());
+  appState.fPaused = false;
+  if (instant) {
+    appState.fFrame = appState.fRes.t.length - 1;
+    drawFreeFrame(appState.fFrame);
+    showFreeSummary();
+    return;
+  }
+  appState.fFrame = 0;
+  const pb = document.getElementById("f-pause");
+  pb.disabled = false; pb.textContent = "Pause";
+  appState.fTimer = setInterval(() => {
+    if (appState.fPaused) return;
+    appState.fFrame = Math.min(appState.fRes.t.length - 1, appState.fFrame + 16);
+    drawFreeFrame(appState.fFrame);
+    if (appState.fFrame >= appState.fRes.t.length - 1) {
+      stopTimer("free");
+      showFreeSummary();
+    }
+  }, 55);
+}
+
+function showFreeSummary() {
+  const r = appState.fRes;
+  const t95 = isNaN(r.time_to_95) ? "Did not reach 95%" : `${r.time_to_95.toFixed(1)} s`;
+  const fanTxt = r.params.fanOn ? `Fan ON (${r.params.fanSpeed}%, ${r.params.fanPower.toFixed(2)} W)` : "Fan OFF";
+  const box = document.getElementById("f-notes");
+  let statusLine = "Status: Batch stayed within safe temperature limits.";
+  box.className = "notes-box notes-pass";
+  if (r.peak_T_kernel >= 210 || r.final_burnt > 1) {
+    statusLine = "Warning: Temperature entered the Burn Zone (>210 C)!";
+    box.className = "notes-box notes-fail";
+  } else if (r.final_popped < 90) {
+    statusLine = "Warning: Low popping yield — raise heater power or thermostat setpoint.";
+    box.className = "notes-box notes-warn";
+  }
+  box.innerHTML =
+    `<strong>Popped:</strong> ${r.final_popped.toFixed(1)}% &nbsp;|&nbsp; <strong>Burnt:</strong> ${r.final_burnt.toFixed(1)}% &nbsp;|&nbsp; <strong>t95:</strong> ${t95}<br>` +
+    `<strong>Peak T_air / T_k:</strong> ${r.peak_T_air.toFixed(1)} / ${r.peak_T_kernel.toFixed(1)} C (Max Lag: ${r.max_lag.toFixed(1)} C) &nbsp;|&nbsp; <strong>Peak P:</strong> ${r.peak_P.toFixed(1)} kPa<br>` +
+    `<strong>Total Energy:</strong> ${r.total_energy_kJ.toFixed(1)} kJ &nbsp;|&nbsp; <strong>Eff:</strong> ${r.efficiency_pct.toFixed(1)}% &nbsp;|&nbsp; <strong>1st Law Err:</strong> ${r.max_err_pct.toExponential(2)}% &nbsp;|&nbsp; ${fanTxt}<br>` +
+    `<strong>${statusLine}</strong>`;
+}
+
+function resetFree() {
+  stopTimer("free");
+  document.getElementById("f-therm").checked = true;
+  document.getElementById("f-pow").value = 850;
+  document.getElementById("f-mass").value = 0.10;
+  document.getElementById("f-set").value = 188;
+  document.getElementById("f-hold").value = 200;
+  document.getElementById("f-amb").value = 25;
+  document.getElementById("f-fan").checked = false;
+  document.getElementById("f-fspd").value = 60;
+  updateFreeLabels();
+  syncFreeEnables();
+  runFree(true);
+}
+
+// --- Compare Tab ---
+function loadPresetTherm() {
+  appState.caseA = popcornModel({ thermostatOn: false });
+  appState.caseAName = "Without Thermostat (Stock Dash 850 W)";
+  appState.caseB = popcornModel({ thermostatOn: true });
+  appState.caseBName = "With Thermostat (188 C Setpoint / 200 W Hold)";
+  refreshCompare();
+}
+
+function loadPresetFan() {
+  appState.caseA = popcornModel({ thermostatOn: true, fanOn: false });
+  appState.caseAName = "Thermostat ON — Fan OFF (0%)";
+  appState.caseB = popcornModel({ thermostatOn: true, fanOn: true, fanSpeed: 60 });
+  appState.caseBName = "Thermostat ON — Fan ON (60% Speed, 6.48 W)";
+  refreshCompare();
+}
+
+function refreshCompare() {
+  const a = appState.caseA, b = appState.caseB;
+  if (!a || !b) return;
+  document.getElementById("c-lblA").textContent = "Case A (Red): " + appState.caseAName;
+  document.getElementById("c-lblB").textContent = "Case B (Green): " + appState.caseBName;
+
+  const dE = b.total_energy_kJ - a.total_energy_kJ;
+  const dEpct = 100 * dE / Math.max(a.total_energy_kJ, 1e-6);
+  const fmtSigned = (v, unit) => `${v >= 0 ? "+" : ""}${v.toFixed(1)} ${unit}`;
+  const tA = isNaN(a.time_to_95) ? "N/A" : `${a.time_to_95.toFixed(1)} s`;
+  const tB = isNaN(b.time_to_95) ? "N/A" : `${b.time_to_95.toFixed(1)} s`;
+  const dT95 = (!isNaN(a.time_to_95) && !isNaN(b.time_to_95)) ? fmtSigned(b.time_to_95 - a.time_to_95, "s") : "--";
+
+  const rows = [
+    ["Popped [%]", `${a.final_popped.toFixed(1)} %`, `${b.final_popped.toFixed(1)} %`, fmtSigned(b.final_popped - a.final_popped, "%")],
+    ["Burnt [%]", `${a.final_burnt.toFixed(1)} %`, `${b.final_burnt.toFixed(1)} %`, fmtSigned(b.final_burnt - a.final_burnt, "%")],
+    ["Time to 95% [s]", tA, tB, dT95],
+    ["Peak Air Temp [C]", `${a.peak_T_air.toFixed(1)} C`, `${b.peak_T_air.toFixed(1)} C`, fmtSigned(b.peak_T_air - a.peak_T_air, "C")],
+    ["Peak Kernel Temp [C]", `${a.peak_T_kernel.toFixed(1)} C`, `${b.peak_T_kernel.toFixed(1)} C`, fmtSigned(b.peak_T_kernel - a.peak_T_kernel, "C")],
+    ["Max Thermal Lag [C]", `${a.max_lag.toFixed(1)} C`, `${b.max_lag.toFixed(1)} C`, fmtSigned(b.max_lag - a.max_lag, "C")],
+    ["Peak Pressure [kPa]", `${a.peak_P.toFixed(1)} kPa`, `${b.peak_P.toFixed(1)} kPa`, fmtSigned(b.peak_P - a.peak_P, "kPa")],
+    ["Energy Used [kJ]", `${a.total_energy_kJ.toFixed(1)} kJ`, `${b.total_energy_kJ.toFixed(1)} kJ`, `${dE >= 0 ? "+" : ""}${dE.toFixed(1)} kJ (${dEpct >= 0 ? "+" : ""}${dEpct.toFixed(1)}%)`],
+    ["Efficiency [%]", `${a.efficiency_pct.toFixed(1)} %`, `${b.efficiency_pct.toFixed(1)} %`, fmtSigned(b.efficiency_pct - a.efficiency_pct, "%")]
+  ];
+  document.getElementById("c-tbl-body").innerHTML =
+    rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+  plotCompareAll(a, b);
+}
+
+function stopTimer(which) {
+  if (which === "game") {
+    if (appState.gTimer) { clearInterval(appState.gTimer); appState.gTimer = null; }
+    document.getElementById("g-pause").disabled = true;
+    document.getElementById("g-pause").textContent = "Pause";
+  } else {
+    if (appState.fTimer) { clearInterval(appState.fTimer); appState.fTimer = null; }
+    document.getElementById("f-pause").disabled = true;
+    document.getElementById("f-pause").textContent = "Pause";
+  }
+}
+
+// Wire controls
+document.getElementById("g-level").addEventListener("change", e => loadChallenge(Number(e.target.value)));
+document.getElementById("g-therm").addEventListener("change", syncGameEnables);
+document.getElementById("g-fan").addEventListener("change", syncGameEnables);
+["g-pow", "g-set", "g-hold", "g-fspd"].forEach(id => document.getElementById(id).addEventListener("input", updateGameLabels));
+document.getElementById("g-run").addEventListener("click", () => runGame(false));
+document.getElementById("g-instant").addEventListener("click", () => runGame(true));
+document.getElementById("g-reset").addEventListener("click", () => loadChallenge(appState.curIdx));
+document.getElementById("g-pause").addEventListener("click", () => {
+  appState.gPaused = !appState.gPaused;
+  document.getElementById("g-pause").textContent = appState.gPaused ? "Resume" : "Pause";
+});
+document.getElementById("g-hint").addEventListener("click", () => showToast("Hint: " + CHALLENGES[appState.curIdx].hint));
+document.getElementById("g-compare").addEventListener("click", () => {
+  const pNow = getGameParams();
+  appState.caseA = popcornModel(Object.assign({}, pNow, { thermostatOn: false }));
+  appState.caseAName = "Baseline (Thermostat OFF)";
+  appState.caseB = popcornModel(pNow);
+  appState.caseBName = (pNow.thermostatOn ? `Your Run (Therm ON ${pNow.T_set} C)` : "Your Run (Therm OFF)") + (pNow.fanOn ? ` + Fan ${pNow.fanSpeed}%` : "");
+  openTab("compare");
+});
+
+document.getElementById("f-therm").addEventListener("change", syncFreeEnables);
+document.getElementById("f-fan").addEventListener("change", syncFreeEnables);
+["f-pow", "f-mass", "f-set", "f-hold", "f-amb", "f-fspd"].forEach(id => document.getElementById(id).addEventListener("input", updateFreeLabels));
+document.getElementById("f-run").addEventListener("click", () => runFree(false));
+document.getElementById("f-instant").addEventListener("click", () => runFree(true));
+document.getElementById("f-reset").addEventListener("click", resetFree);
+document.getElementById("f-pause").addEventListener("click", () => {
+  appState.fPaused = !appState.fPaused;
+  document.getElementById("f-pause").textContent = appState.fPaused ? "Resume" : "Pause";
+});
+function saveCase(slot) {
+  runFree(true);
+  const p = appState.fRes.params;
+  const lbl = (p.thermostatOn ? `Therm ON (${p.Q_heater}W/${p.Q_hold}W, ${p.T_set}C, ${p.m_kernel.toFixed(2)}kg)` : `Therm OFF (${p.Q_heater}W, ${p.m_kernel.toFixed(2)}kg)`)
+    + (p.fanOn ? ` + Fan ${p.fanSpeed}%` : "");
+  if (slot === "A") { appState.caseA = appState.fRes; appState.caseAName = lbl; }
+  else { appState.caseB = appState.fRes; appState.caseBName = lbl; }
+  showToast(`Saved as Case ${slot}: ${lbl}`);
+}
+document.getElementById("f-saveA").addEventListener("click", () => saveCase("A"));
+document.getElementById("f-saveB").addEventListener("click", () => saveCase("B"));
+
+document.getElementById("c-preset-therm").addEventListener("click", loadPresetTherm);
+document.getElementById("c-preset-fan").addEventListener("click", loadPresetFan);
+
+window.addEventListener("resize", () => {
+  const active = document.querySelector(".tab-btn.active")?.dataset.tab;
+  if (active === "game" && appState.gRes) drawGameFrame(appState.gFrame);
+  if (active === "free" && appState.fRes) drawFreeFrame(appState.fFrame);
+  if (active === "compare" && appState.caseA && appState.caseB) plotCompareAll(appState.caseA, appState.caseB);
+});
+
+// Launch from app icon screen & build PNG touch icon for iOS/macOS Dock
+function launchApp() {
+  const el = document.getElementById("app-launcher");
+  if (el) {
+    el.classList.add("hidden");
+    setTimeout(() => { el.style.display = "none"; }, 360);
+  }
+}
+
+(function buildAppleTouchIcon() {
+  try {
+    const svg = document.querySelector("#app-launcher svg");
+    if (!svg) return;
+    const xml = new XMLSerializer().serializeToString(svg);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = 180; c.height = 180;
+      const cx = c.getContext("2d");
+      cx.drawImage(img, 0, 0, 180, 180);
+      const link = document.getElementById("apple-icon-link");
+      if (link) link.href = c.toDataURL("image/png");
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+  } catch (e) {}
+})();
+
+// Initialize on load
+populateChallengeSelect();
+loadChallenge(0);
+resetFree();
+loadPresetTherm();
+</script>
+</body>
+</html>
