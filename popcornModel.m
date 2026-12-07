@@ -1,9 +1,4 @@
 function res = popcornModel(params)
-% POPCORNMODEL Simulate the virtual closed-chamber popcorn maker.
-% Usage: res = popcornModel() or res = popcornModel(params)
-% params is a structure containing optional parameter overrides.
-% Temperatures are in Celsius except in ideal-gas calculations.
-% T_air represents the combined air and plate thermal node.
 
     %% 1. Load settings
     p = defaultParameters();
